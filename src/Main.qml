@@ -946,7 +946,8 @@ ApplicationWindow {
             DictionaryShelf {
                 id: primaryShelf
                 objectName: "dictionaryShelf"
-                width: Math.min(290, Math.max(0, parent.width - mascot.width))
+                // Scale the entire shelf scene with Lexicat, retaining room for the cat.
+                width: Math.min(290 * mascot.width / 155, Math.max(0, parent.width - mascot.width))
             }
             ShelfBooks {
                 objectName: "shelfBooks"

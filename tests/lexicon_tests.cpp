@@ -1260,12 +1260,24 @@ private slots:
         QTRY_VERIFY(cat->isVisible() && cat->width() > 0 && cat->width() < 155);
         auto *recent = root->findChild<QQuickItem *>("recentLookups");
         QVERIFY(recent);
+        auto *shelf = root->findChild<QQuickItem *>("dictionaryShelf");
+        auto *upper = root->findChild<QQuickItem *>("secondDictionaryShelf");
+        auto *books = root->findChild<QQuickItem *>("shelfBooks");
+        QVERIFY(shelf && upper && books);
+        qreal previousWidth = 0;
         const QMap<int, int> sizes{{340, 90}, {358, 90}, {360, 90}, {480, 107}, {640, 130}, {820, 155}};
         for (auto [width, expected] : sizes.asKeyValueRange()) {
             window->resize(width, 625);
             QTRY_COMPARE(window->contentItem()->width(), qreal(width));
             QTRY_COMPARE(qRound(cat->width()), expected);
             QCOMPARE(cat->height(), cat->width() * 115 / 155);
+            const auto room = cat->property("availableWidth").toReal() - cat->width();
+            QTRY_COMPARE(shelf->width(), qMin(290 * cat->width() / 155, room));
+            QVERIFY(shelf->width() >= previousWidth);
+            previousWidth = shelf->width();
+            QCOMPARE(upper->width(), shelf->width());
+            QCOMPARE(books->width(), shelf->width() * 66 / 290);
+            QCOMPARE(backend.bookSize(), 60);
             QTRY_VERIFY(recent->mapToScene({0, recent->height()}).y() <= cat->mapToScene(QPointF()).y());
         }
         window->resize(820, 680);
@@ -1369,10 +1381,8 @@ private slots:
         settings->setProperty("section", settings->property("developerSection"));
         QVERIFY(QMetaObject::invokeMethod(settings, "open"));
         QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
-        auto *shelf = root->findChild<QQuickItem *>("dictionaryShelf");
         QVERIFY(shelf && shelf->isVisible());
         auto *board = shelf->findChild<QQuickItem *>("shelfBoard");
-        auto *books = root->findChild<QQuickItem *>("shelfBooks");
         auto *previewAll = root->findChild<QQuickItem *>("previewDecorations");
         QVERIFY(board && books && previewAll);
         QTRY_COMPARE(board->property("status").toInt(), 1);
@@ -1391,7 +1401,6 @@ private slots:
         QCOMPARE(board->mapToScene(QPointF()), emptyPosition);
         QCOMPARE(shelf->width(), 290.0);
         QCOMPARE(backend.shelfPosition(), QPoint(100, 82));
-        auto *upper = root->findChild<QQuickItem *>("secondDictionaryShelf");
         QVERIFY(upper && upper->isVisible() && upper->y() < shelf->y());
         QCOMPARE(upper->x(), shelf->x());
         QCOMPARE(backend.secondShelfPosition(), QPoint(100, 55));
