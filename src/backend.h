@@ -43,6 +43,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
     Q_PROPERTY(bool booksUnlocked READ booksUnlocked NOTIFY booksUnlockedChanged)
     Q_PROPERTY(bool shelfBooks READ shelfBooks WRITE setShelfBooks NOTIFY shelfBooksChanged)
+    Q_PROPERTY(int bookSize READ bookSize WRITE setBookSize NOTIFY bookSizeChanged)
+    Q_PROPERTY(int bookOpacity READ bookOpacity WRITE setBookOpacity NOTIFY bookOpacityChanged)
     Q_PROPERTY(QPoint shelfPosition READ shelfPosition WRITE setShelfPosition NOTIFY shelfPositionChanged)
     Q_PROPERTY(int mascotPosition READ mascotPosition WRITE setMascotPosition NOTIFY mascotPositionChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
@@ -177,6 +179,10 @@ public:
     bool booksUnlocked() const { return m_booksUnlocked; }
     bool shelfBooks() const { return m_shelfBooks; }
     void setShelfBooks(bool visible);
+    int bookSize() const { return m_bookSize; }
+    void setBookSize(int percent);
+    int bookOpacity() const { return m_bookOpacity; }
+    void setBookOpacity(int percent);
     QPoint shelfPosition() const { return m_shelfPosition; }
     void setShelfPosition(QPoint position);
     int mascotPosition() const { return m_mascotPosition; }
@@ -327,6 +333,8 @@ signals:
     void interfaceLanguageChanged();
     void booksUnlockedChanged();
     void shelfBooksChanged();
+    void bookSizeChanged();
+    void bookOpacityChanged();
     void shelfPositionChanged();
     void mascotPositionChanged();
     void animationsEnabledChanged();
@@ -494,6 +502,8 @@ private:
     QString m_interfaceLanguage;
     bool m_booksUnlocked = false;
     bool m_shelfBooks = false;
+    int m_bookSize = 100;
+    int m_bookOpacity = 100;
     QPoint m_shelfPosition{0, 100};
     int m_mascotPosition = 100;
     bool m_animationsEnabled = true;

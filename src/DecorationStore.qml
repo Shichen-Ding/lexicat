@@ -26,11 +26,19 @@ Dialog {
             SettingsCard {
                 padding: 12
                 contentItem: ColumnLayout {
-                    Image {
-                        Layout.alignment: Qt.AlignHCenter
-                        source: "qrc:/icons/shelf-books.svg"
-                        sourceSize: Qt.size(110, 82)
-                        Accessible.ignored: true
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: store.preview || backend.booksUnlocked ? 123 : 82
+                        Image {
+                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            source: "qrc:/icons/shelf-books.svg"
+                            sourceSize: Qt.size(165, 123)
+                            width: Math.min(parent.width, 110 * (appearance.visible ? backend.bookSize / 100 : 1))
+                            height: width * 82 / 110
+                            opacity: appearance.visible ? backend.bookOpacity / 100 : 1
+                            Accessible.ignored: true
+                        }
                     }
                     Switch {
                         objectName: "storeBooks"
@@ -41,6 +49,10 @@ Dialog {
                         checked: store.preview || backend.shelfBooks
                         onToggled: backend.shelfBooks = checked
                         Accessible.description: description.text
+                    }
+                    BookAppearance {
+                        id: appearance
+                        visible: store.preview || backend.booksUnlocked
                     }
                     SettingsCaption {
                         id: description

@@ -4498,6 +4498,16 @@ void Backend::reloadAppearanceSettings()
         m_shelfBooks = books;
         emit shelfBooksChanged();
     }
+    const int bookSize = qBound(25, m_appearanceSettings.value("bookSize", 100).toInt(), 150);
+    if (bookSize != m_bookSize) {
+        m_bookSize = bookSize;
+        emit bookSizeChanged();
+    }
+    const int bookOpacity = qBound(0, m_appearanceSettings.value("bookOpacity", 100).toInt(), 100);
+    if (bookOpacity != m_bookOpacity) {
+        m_bookOpacity = bookOpacity;
+        emit bookOpacityChanged();
+    }
     auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(0, 100)).toPoint();
     shelf.setX(qBound(0, shelf.x(), 100));
     shelf.setY(qBound(0, shelf.y(), 100));
@@ -4527,6 +4537,22 @@ void Backend::setShelfBooks(bool visible)
     if (!m_booksUnlocked || visible == m_shelfBooks)
         return;
     m_appearanceSettings.setValue("shelfBooks", visible);
+    reloadAppearanceSettings();
+}
+
+void Backend::setBookSize(int percent)
+{
+    if (percent < 25 || percent > 150 || percent == m_bookSize)
+        return;
+    m_appearanceSettings.setValue("bookSize", percent);
+    reloadAppearanceSettings();
+}
+
+void Backend::setBookOpacity(int percent)
+{
+    if (percent < 0 || percent > 100 || percent == m_bookOpacity)
+        return;
+    m_appearanceSettings.setValue("bookOpacity", percent);
     reloadAppearanceSettings();
 }
 

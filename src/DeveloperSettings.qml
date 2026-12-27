@@ -160,7 +160,7 @@ ColumnLayout {
         contentItem: ColumnLayout {
             Item {
                 Layout.fillWidth: true
-                implicitHeight: 64
+                implicitHeight: 90
                 DictionaryShelf {
                     width: Math.min(145, parent.width * 0.6)
                     showBooks: panel.previewDecorations || backend.shelfBooks
@@ -174,6 +174,9 @@ ColumnLayout {
             }
             ShelfAxis { horizontal: true }
             ShelfAxis { horizontal: false }
+            BookAppearance {
+                visible: panel.previewDecorations || backend.shelfBooks
+            }
         }
     }
 
