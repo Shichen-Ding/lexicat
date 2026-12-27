@@ -46,6 +46,7 @@ class Backend : public QObject {
     Q_PROPERTY(int bookSize READ bookSize WRITE setBookSize NOTIFY bookSizeChanged)
     Q_PROPERTY(int bookOpacity READ bookOpacity WRITE setBookOpacity NOTIFY bookOpacityChanged)
     Q_PROPERTY(QPoint shelfPosition READ shelfPosition WRITE setShelfPosition NOTIFY shelfPositionChanged)
+    Q_PROPERTY(QPoint secondShelfPosition READ secondShelfPosition WRITE setSecondShelfPosition NOTIFY secondShelfPositionChanged)
     Q_PROPERTY(int mascotPosition READ mascotPosition WRITE setMascotPosition NOTIFY mascotPositionChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
@@ -184,7 +185,9 @@ public:
     int bookOpacity() const { return m_bookOpacity; }
     void setBookOpacity(int percent);
     QPoint shelfPosition() const { return m_shelfPosition; }
+    QPoint secondShelfPosition() const { return m_secondShelfPosition; }
     void setShelfPosition(QPoint position);
+    void setSecondShelfPosition(QPoint position);
     int mascotPosition() const { return m_mascotPosition; }
     void setMascotPosition(int percent);
     bool animationsEnabled() const { return m_animationsEnabled; }
@@ -336,6 +339,7 @@ signals:
     void bookSizeChanged();
     void bookOpacityChanged();
     void shelfPositionChanged();
+    void secondShelfPositionChanged();
     void mascotPositionChanged();
     void animationsEnabledChanged();
     void accentOverrideChanged();
@@ -502,9 +506,10 @@ private:
     QString m_interfaceLanguage;
     bool m_booksUnlocked = false;
     bool m_shelfBooks = false;
-    int m_bookSize = 100;
-    int m_bookOpacity = 100;
-    QPoint m_shelfPosition{0, 100};
+    int m_bookSize = 60;
+    int m_bookOpacity = 45;
+    QPoint m_shelfPosition{100, 82};
+    QPoint m_secondShelfPosition{100, 55};
     int m_mascotPosition = 100;
     bool m_animationsEnabled = true;
     QString m_accentOverride;

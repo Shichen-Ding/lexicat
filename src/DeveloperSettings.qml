@@ -126,6 +126,8 @@ ColumnLayout {
     component ShelfAxis: RowLayout {
         id: row
         required property bool horizontal
+        property bool second: false
+        readonly property point position: second ? backend.secondShelfPosition : backend.shelfPosition
         Layout.fillWidth: true
         SettingsCaption {
             Layout.fillWidth: false
@@ -133,18 +135,21 @@ ColumnLayout {
         }
         Slider {
             id: axis
-            objectName: row.horizontal ? "shelfPositionX" : "shelfPositionY"
+            objectName: (row.second ? "secondShelfPosition" : "shelfPosition") + (row.horizontal ? "X" : "Y")
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Accessible.name: row.horizontal ? qsTr("Shelf horizontal position")
-                                            : qsTr("Shelf vertical position")
+            Accessible.name: (row.second ? "2 · " : "1 · ") + (row.horizontal ? qsTr("Shelf horizontal position")
+                                            : qsTr("Shelf vertical position"))
             from: 0
             to: 100
             stepSize: 1
-            value: row.horizontal ? backend.shelfPosition.x : backend.shelfPosition.y
-            onMoved: backend.shelfPosition = row.horizontal
-                ? Qt.point(Math.round(value), backend.shelfPosition.y)
-                : Qt.point(backend.shelfPosition.x, Math.round(value))
+            value: row.horizontal ? row.position.x : row.position.y
+            onMoved: {
+                const point = row.horizontal ? Qt.point(Math.round(value), row.position.y)
+                                             : Qt.point(row.position.x, Math.round(value))
+                if (row.second) backend.secondShelfPosition = point
+                else backend.shelfPosition = point
+            }
         }
         SettingsCaption {
             Layout.fillWidth: false
@@ -162,8 +167,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 implicitHeight: 90
                 DictionaryShelf {
+                    id: previewShelf
                     width: Math.min(145, parent.width * 0.6)
                     showBooks: panel.previewDecorations || backend.shelfBooks
+                }
+                DictionaryShelf {
+                    second: true
+                    width: previewShelf.width
                 }
             }
             Switch {
@@ -172,11 +182,15 @@ ColumnLayout {
                 checked: panel.previewDecorations
                 onToggled: panel.decorationPreviewRequested(checked)
             }
+            SettingsCaption { text: qsTr("Shelf position") + " · 1" }
             ShelfAxis { horizontal: true }
             ShelfAxis { horizontal: false }
             BookAppearance {
                 visible: panel.previewDecorations || backend.shelfBooks
             }
+            SettingsCaption { text: qsTr("Shelf position") + " · 2" }
+            ShelfAxis { horizontal: true; second: true }
+            ShelfAxis { horizontal: false; second: true }
         }
     }
 

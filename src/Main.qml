@@ -938,9 +938,15 @@ ApplicationWindow {
             width: mascot.availableWidth
             height: Math.max(0, scroll.height + mascot.footerSpace - 14)
             DictionaryShelf {
+                id: primaryShelf
                 objectName: "dictionaryShelf"
                 showBooks: notebook.previewDecorations || backend.shelfBooks
                 width: Math.min(290, Math.max(0, parent.width - mascot.width))
+            }
+            DictionaryShelf {
+                second: true
+                objectName: "secondDictionaryShelf"
+                width: primaryShelf.width
             }
         }
 

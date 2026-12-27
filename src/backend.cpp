@@ -4498,22 +4498,29 @@ void Backend::reloadAppearanceSettings()
         m_shelfBooks = books;
         emit shelfBooksChanged();
     }
-    const int bookSize = qBound(25, m_appearanceSettings.value("bookSize", 100).toInt(), 150);
+    const int bookSize = qBound(25, m_appearanceSettings.value("bookSize", 60).toInt(), 150);
     if (bookSize != m_bookSize) {
         m_bookSize = bookSize;
         emit bookSizeChanged();
     }
-    const int bookOpacity = qBound(0, m_appearanceSettings.value("bookOpacity", 100).toInt(), 100);
+    const int bookOpacity = qBound(0, m_appearanceSettings.value("bookOpacity", 45).toInt(), 100);
     if (bookOpacity != m_bookOpacity) {
         m_bookOpacity = bookOpacity;
         emit bookOpacityChanged();
     }
-    auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(0, 100)).toPoint();
+    auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(100, 82)).toPoint();
     shelf.setX(qBound(0, shelf.x(), 100));
     shelf.setY(qBound(0, shelf.y(), 100));
     if (shelf != m_shelfPosition) {
         m_shelfPosition = shelf;
         emit shelfPositionChanged();
+    }
+    shelf = m_appearanceSettings.value("secondShelfPosition", QPoint(100, 55)).toPoint();
+    shelf.setX(qBound(0, shelf.x(), 100));
+    shelf.setY(qBound(0, shelf.y(), 100));
+    if (shelf != m_secondShelfPosition) {
+        m_secondShelfPosition = shelf;
+        emit secondShelfPositionChanged();
     }
     const int position = qBound(0, m_appearanceSettings.value("mascotPosition", 100).toInt(), 100);
     if (position != m_mascotPosition) {
@@ -4562,6 +4569,15 @@ void Backend::setShelfPosition(QPoint position)
         || position.y() < 0 || position.y() > 100)
         return;
     m_appearanceSettings.setValue("shelfPosition", position);
+    reloadAppearanceSettings();
+}
+
+void Backend::setSecondShelfPosition(QPoint position)
+{
+    if (position == m_secondShelfPosition || position.x() < 0 || position.x() > 100
+        || position.y() < 0 || position.y() > 100)
+        return;
+    m_appearanceSettings.setValue("secondShelfPosition", position);
     reloadAppearanceSettings();
 }
 

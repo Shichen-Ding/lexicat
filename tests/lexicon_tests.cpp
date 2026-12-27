@@ -1387,7 +1387,17 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(previewAll, "click"));
         QTRY_VERIFY(!books->isVisible());
         QCOMPARE(shelf->width(), 290.0);
-        QCOMPARE(backend.shelfPosition(), QPoint(0, 100));
+        QCOMPARE(backend.shelfPosition(), QPoint(100, 82));
+        auto *upper = root->findChild<QQuickItem *>("secondDictionaryShelf");
+        QVERIFY(upper && upper->isVisible() && upper->y() < shelf->y());
+        QCOMPARE(upper->x(), shelf->x());
+        QCOMPARE(backend.secondShelfPosition(), QPoint(100, 55));
+        auto *upperX = root->findChild<QQuickItem *>("secondShelfPositionX");
+        QVERIFY(upperX);
+        upperX->setProperty("value", 18);
+        QVERIFY(QMetaObject::invokeMethod(upperX, "moved"));
+        QCOMPARE(Backend(dir.path()).secondShelfPosition(), QPoint(18, 55));
+        QCOMPARE(backend.shelfPosition(), QPoint(100, 82));
         const auto originalY = shelf->y();
         for (const auto *name : {"shelfPositionX", "shelfPositionY"}) {
             auto *slider = root->findChild<QQuickItem *>(name);
@@ -1449,8 +1459,8 @@ private slots:
         QTRY_VERIFY(bookSwitch->isEnabled());
         QVERIFY(QMetaObject::invokeMethod(bookSwitch, "click"));
         QTRY_VERIFY(books->isVisible());
-        QCOMPARE(books->width(), 110.0);
-        QCOMPARE(books->opacity(), 1.0);
+        QCOMPARE(books->width(), 66.0);
+        QCOMPARE(books->opacity(), 0.45);
         const auto baseline = books->y() + books->height();
         auto *opacity = store->findChild<QQuickItem *>("bookOpacity");
         auto *size = store->findChild<QQuickItem *>("bookSize");
