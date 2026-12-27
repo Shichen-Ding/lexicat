@@ -169,7 +169,10 @@ ColumnLayout {
                 DictionaryShelf {
                     id: previewShelf
                     width: Math.min(145, parent.width * 0.6)
-                    showBooks: panel.previewDecorations || backend.shelfBooks
+                }
+                ShelfBooks {
+                    shelf: previewShelf
+                    visible: panel.previewDecorations || backend.shelfBooks
                 }
                 DictionaryShelf {
                     second: true

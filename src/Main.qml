@@ -940,8 +940,12 @@ ApplicationWindow {
             DictionaryShelf {
                 id: primaryShelf
                 objectName: "dictionaryShelf"
-                showBooks: notebook.previewDecorations || backend.shelfBooks
                 width: Math.min(290, Math.max(0, parent.width - mascot.width))
+            }
+            ShelfBooks {
+                objectName: "shelfBooks"
+                shelf: primaryShelf
+                visible: notebook.previewDecorations || backend.shelfBooks
             }
             DictionaryShelf {
                 second: true

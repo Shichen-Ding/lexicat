@@ -9,6 +9,7 @@
         <file alias="Main.qml">Main.qml</file>
         <file>DictionaryMascot.qml</file>
         <file>DictionaryShelf.qml</file>
+        <file>ShelfBooks.qml</file>
         <file>icons/shelf.svg</file>
         <file>icons/shelf-books.svg</file>
         <file>icons/store.svg</file>
