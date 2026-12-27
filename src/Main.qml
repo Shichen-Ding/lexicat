@@ -152,6 +152,12 @@ ApplicationWindow {
         radius: 16
     }
 
+    ShelfTool {
+        id: shelfTool
+        showBooks: notebook.previewDecorations || backend.shelfBooks
+        background: NoticeBackground {}
+    }
+
     DecorationStore {
         id: store
         preview: notebook.previewDecorations
@@ -487,7 +493,7 @@ ApplicationWindow {
                         return Array.from(keys).concat(arrow)
                     return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
                 }
-                enabled: !notebook.settingsOpen && !store.visible && !linkedWordDrawer.visible
+                enabled: !notebook.settingsOpen && !store.visible && !shelfTool.visible && !linkedWordDrawer.visible
                     && (modelData.action !== "retry" || backend.status === "error")
                     && (!modelData.compactKey || (win.currentPage === "wordbook" && !win.typing
                         && notebook.wordNavigationAvailable && win.activeFocusItem?.parent !== railItems))
@@ -1459,6 +1465,7 @@ ApplicationWindow {
 
                     NotebookView {
                         id: notebook
+                        onArrangeRequested: shelfTool.open()
                         deferListRefresh: win.currentPage === "dictionary" && !linkedWordDrawer.visible
                                           && !settingsOpen && win.visible
                         onPreviewRequested: pageId => win.startPreview(pageId)

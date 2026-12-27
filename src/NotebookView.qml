@@ -14,6 +14,7 @@ Column {
     required property NavigationModel navigationModel
     // Retain the test clock when the Developer settings loader closes.
     property var mascotTestTime: null
+    signal arrangeRequested()
     property bool previewDecorations: false
     property string selectedWord: ""
     property real viewportHeight: 0
@@ -606,7 +607,14 @@ Column {
         readonly property int developerSection: 7
         property bool replayWarning: false
         readonly property bool warningVisible: section === developerSection && (replayWarning || !backend.spoilersRevealed)
-        onClosed: replayWarning = false
+        property bool arranging: false
+        onClosed: {
+            replayWarning = false
+            if (arranging) {
+                arranging = false
+                notebook.arrangeRequested()
+            }
+        }
         readonly property var sections: [
             { label: qsTr("Data & Sync"), icon: "cloud" },
             { label: qsTr("Shortcuts"), icon: "keyboard" },
@@ -855,6 +863,11 @@ Column {
                         active: settingsDialog.visible && visible
                         sourceComponent: DeveloperSettings {
                             motionEnabled: settingsDialog.motionEnabled
+                            canArrange: !!Window.window?.recentPage
+                            onArrangeRequested: {
+                                settingsDialog.arranging = true
+                                settingsDialog.close()
+                            }
                             previewDecorations: notebook.previewDecorations
                             onDecorationPreviewRequested: enabled => notebook.previewDecorations = enabled
                             testTime: notebook.mascotTestTime

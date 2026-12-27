@@ -1395,7 +1395,14 @@ private slots:
         QVERIFY(upper && upper->isVisible() && upper->y() < shelf->y());
         QCOMPARE(upper->x(), shelf->x());
         QCOMPARE(backend.secondShelfPosition(), QPoint(100, 55));
-        auto *upperX = root->findChild<QQuickItem *>("secondShelfPositionX");
+        auto *arrange = root->findChild<QQuickItem *>("arrangeShelves");
+        auto *tool = root->findChild<QObject *>("shelfTool");
+        QVERIFY(arrange && tool && arrange->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(arrange, "click"));
+        QTRY_VERIFY(tool->property("opened").toBool());
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QVERIFY(!tool->property("dim").toBool());
+        auto *upperX = tool->findChild<QQuickItem *>("secondShelfPositionX");
         QVERIFY(upperX);
         upperX->setProperty("value", 18);
         QVERIFY(QMetaObject::invokeMethod(upperX, "moved"));
@@ -1403,7 +1410,7 @@ private slots:
         QCOMPARE(backend.shelfPosition(), QPoint(100, 82));
         const auto originalY = shelf->y();
         for (const auto *name : {"shelfPositionX", "shelfPositionY"}) {
-            auto *slider = root->findChild<QQuickItem *>(name);
+            auto *slider = tool->findChild<QQuickItem *>(name);
             QVERIFY(slider);
             slider->setProperty("value", 37);
             QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
@@ -1412,6 +1419,10 @@ private slots:
         QVERIFY(shelf->x() > 0 && shelf->y() < originalY);
         QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(37, 37));
         QCOMPARE(cat->mapToScene(QPointF()), pos);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!tool->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(settings, "open"));
+        QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
         auto *toggle = root->findChild<QObject *>("mascotClockSwitch");
         auto *input = root->findChild<QObject *>("mascotClockInput");
         auto *preview = root->findChild<QObject *>("mascotPreview");

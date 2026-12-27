@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Adjust book size and opacity in the sidebar store. Position both shelves in Developer settings. Shelves stay put when you resize or remove books.
+- **Decoration store** Adjust book size and opacity in the sidebar store. Move both shelves live with the floating tool in Developer settings. Shelves stay put when you resize or remove books.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

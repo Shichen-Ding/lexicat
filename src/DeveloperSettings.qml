@@ -8,6 +8,8 @@ ColumnLayout {
     id: panel
     required property bool motionEnabled
     required property bool previewDecorations
+    required property bool canArrange
+    signal arrangeRequested()
     signal decorationPreviewRequested(bool enabled)
     required property var testTime
     signal testTimeRequested(var value)
@@ -123,77 +125,27 @@ ColumnLayout {
         }
     }
 
-    component ShelfAxis: RowLayout {
-        id: row
-        required property bool horizontal
-        property bool second: false
-        readonly property point position: second ? backend.secondShelfPosition : backend.shelfPosition
-        Layout.fillWidth: true
-        SettingsCaption {
-            Layout.fillWidth: false
-            text: row.horizontal ? "X" : "Y"
-        }
-        Slider {
-            id: axis
-            objectName: (row.second ? "secondShelfPosition" : "shelfPosition") + (row.horizontal ? "X" : "Y")
-            Layout.fillWidth: true
-            Layout.minimumWidth: 0
-            Accessible.name: (row.second ? "2 · " : "1 · ") + (row.horizontal ? qsTr("Shelf horizontal position")
-                                            : qsTr("Shelf vertical position"))
-            from: 0
-            to: 100
-            stepSize: 1
-            value: row.horizontal ? row.position.x : row.position.y
-            onMoved: {
-                const point = row.horizontal ? Qt.point(Math.round(value), row.position.y)
-                                             : Qt.point(row.position.x, Math.round(value))
-                if (row.second) backend.secondShelfPosition = point
-                else backend.shelfPosition = point
-            }
-        }
-        SettingsCaption {
-            Layout.fillWidth: false
-            Layout.minimumWidth: 48
-            horizontalAlignment: Text.AlignRight
-            text: Math.round(axis.value) + "%"
-        }
-    }
-
     Heading { text: qsTr("Shelf position") }
     SettingsCard {
-        padding: 10
         contentItem: ColumnLayout {
-            Item {
-                Layout.fillWidth: true
-                implicitHeight: 90
-                DictionaryShelf {
-                    id: previewShelf
-                    width: Math.min(145, parent.width * 0.6)
-                }
-                ShelfBooks {
-                    shelf: previewShelf
-                    visible: panel.previewDecorations || backend.shelfBooks
-                }
-                DictionaryShelf {
-                    second: true
-                    width: previewShelf.width
-                }
-            }
             Switch {
                 objectName: "previewDecorations"
                 text: qsTr("Preview all decorations")
                 checked: panel.previewDecorations
                 onToggled: panel.decorationPreviewRequested(checked)
             }
-            SettingsCaption { text: qsTr("Shelf position") + " · 1" }
-            ShelfAxis { horizontal: true }
-            ShelfAxis { horizontal: false }
-            BookAppearance {
-                visible: panel.previewDecorations || backend.shelfBooks
+            SettingsAction {
+                objectName: "arrangeShelves"
+                glyph: "edit"
+                text: qsTr("Arrange shelves")
+                enabled: panel.canArrange
+                divider: false
+                onClicked: panel.arrangeRequested()
             }
-            SettingsCaption { text: qsTr("Shelf position") + " · 2" }
-            ShelfAxis { horizontal: true; second: true }
-            ShelfAxis { horizontal: false; second: true }
+            SettingsCaption {
+                visible: !panel.canArrange
+                text: qsTr("Open the Dictionary start page to arrange shelves.")
+            }
         }
     }
 
