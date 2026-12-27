@@ -1,1 +1,1 @@
-- **Meet Lexicat** Lexicat greets you when you open the Dictionary at startup.
+- **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.

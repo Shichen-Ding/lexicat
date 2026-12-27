@@ -1258,10 +1258,20 @@ private slots:
         QVERIFY(window && cat && rail);
         window->resize(360, 360);
         QTRY_VERIFY(cat->isVisible() && cat->width() > 0 && cat->width() < 155);
+        auto *recent = root->findChild<QQuickItem *>("recentLookups");
+        QVERIFY(recent);
+        const QMap<int, int> sizes{{340, 90}, {358, 90}, {360, 90}, {480, 107}, {640, 130}, {820, 155}};
+        for (auto [width, expected] : sizes.asKeyValueRange()) {
+            window->resize(width, 625);
+            QTRY_COMPARE(window->contentItem()->width(), qreal(width));
+            QTRY_COMPARE(qRound(cat->width()), expected);
+            QCOMPARE(cat->height(), cat->width() * 115 / 155);
+            QTRY_VERIFY(recent->mapToScene({0, recent->height()}).y() <= cat->mapToScene(QPointF()).y());
+        }
         window->resize(820, 680);
         backend.clearHistory();
         QTRY_COMPARE(cat->width(), 155.0);
-        QTRY_COMPARE(window->contentItem()->width(), 820.0);
+        QTRY_COMPARE(window->contentItem()->height(), 680.0);
         const QPointF pos = cat->mapToScene(QPointF());
         const auto travel = cat->property("availableWidth").toReal() - cat->width();
         QVERIFY(qAbs(pos.x() - rail->width() - travel) < 1);

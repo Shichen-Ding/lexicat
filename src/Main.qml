@@ -896,17 +896,14 @@ ApplicationWindow {
             ink: theme.accentForeground
             motionEnabled: navigationRail.motionEnabled
 
-            // Use only space below the history chips, even when the list scrolls.
-            readonly property real freeSpace: backend.history.length
-                ? Math.max(0, recentLookups.height - recentEntries.implicitHeight)
-                : scroll.height
-            readonly property real footerSpace: versionFooter.Layout.topMargin
-                + versionFooter.height + win.footerMargin
+            // Size from the window so wrapping another history row cannot resize the cat.
+            readonly property real preferredWidth: Math.max(90, 90 + (win.width - 360) * 65 / 460)
             readonly property real availableWidth: Math.max(0, parent.width - navigationRail.width
                 - versionFooter.width - win.pageMargin - 6)
-            height: Math.floor(Math.min(115, availableWidth * 115 / 155,
-                                        Math.max(0, freeSpace + footerSpace - 16) / 0.85))
-            width: height * 155 / 115
+            readonly property real footerSpace: versionFooter.Layout.topMargin
+                + versionFooter.height + win.footerMargin
+            width: Math.min(155, preferredWidth, availableWidth, win.height / 4)
+            height: width * 115 / 155
             anchors.left: navigationRail.right
             anchors.leftMargin: Math.round((availableWidth - width) * backend.mascotPosition / 100)
             anchors.bottom: parent.bottom
@@ -1652,7 +1649,12 @@ ApplicationWindow {
                                 ScrollView {
                                     id: recentLookups
                                     width: parent.width
-                                    height: Math.max(0, page.height - contentColumn.y - y - 10)
+                                    objectName: "recentLookups"
+                                    // Reserve the part above the footer, keeping a row usable in short windows.
+                                    readonly property real viewportHeight: Math.max(0, page.height - contentColumn.y - y - 10)
+                                    readonly property real reserved: Math.max(0, mascot.height + mascot.anchors.bottomMargin
+                                                                              - mascot.footerSpace)
+                                    height: viewportHeight - Math.min(reserved, Math.max(0, viewportHeight - 40))
                                     contentWidth: availableWidth
                                     contentHeight: recentEntries.implicitHeight
                                     clip: true
