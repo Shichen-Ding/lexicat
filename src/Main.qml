@@ -885,6 +885,20 @@ ApplicationWindow {
             }
         }
 
+        // Keep the shelf behind the history controls and clear of the version footer.
+        Item {
+            visible: win.recentPage
+            anchors.left: navigationRail.right
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 14
+            width: mascot.availableWidth
+            height: Math.max(0, scroll.height + mascot.footerSpace - 14)
+            DictionaryShelf {
+                objectName: "dictionaryShelf"
+                width: Math.min(290, Math.max(0, parent.width - mascot.width))
+            }
+        }
+
         DictionaryMascot {
             id: mascot
             objectName: "dictionaryMascot"

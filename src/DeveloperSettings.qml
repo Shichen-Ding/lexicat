@@ -121,6 +121,51 @@ ColumnLayout {
         }
     }
 
+    component ShelfAxis: RowLayout {
+        id: row
+        required property bool horizontal
+        Layout.fillWidth: true
+        SettingsCaption {
+            Layout.fillWidth: false
+            text: row.horizontal ? "X" : "Y"
+        }
+        Slider {
+            id: axis
+            objectName: row.horizontal ? "shelfPositionX" : "shelfPositionY"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Accessible.name: row.horizontal ? qsTr("Shelf horizontal position")
+                                            : qsTr("Shelf vertical position")
+            from: 0
+            to: 100
+            stepSize: 1
+            value: row.horizontal ? backend.shelfPosition.x : backend.shelfPosition.y
+            onMoved: backend.shelfPosition = row.horizontal
+                ? Qt.point(Math.round(value), backend.shelfPosition.y)
+                : Qt.point(backend.shelfPosition.x, Math.round(value))
+        }
+        SettingsCaption {
+            Layout.fillWidth: false
+            Layout.minimumWidth: 48
+            horizontalAlignment: Text.AlignRight
+            text: Math.round(axis.value) + "%"
+        }
+    }
+
+    Heading { text: qsTr("Shelf position") }
+    SettingsCard {
+        padding: 10
+        contentItem: ColumnLayout {
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: 64
+                DictionaryShelf { width: Math.min(145, parent.width * 0.6) }
+            }
+            ShelfAxis { horizontal: true }
+            ShelfAxis { horizontal: false }
+        }
+    }
+
     Heading { text: qsTr("Practice") }
     SettingsCard {
         contentItem: ColumnLayout {

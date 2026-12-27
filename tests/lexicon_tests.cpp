@@ -1350,6 +1350,11 @@ private slots:
         checkScene({2026, 12, 31}, {22, 0}, true, false, true);
         QCOMPARE(cat->property("greeting").toString(), "It's getting late.");
         checkScene({2027, 1, 1}, {0, 0}, true, false, false);
+        QCOMPARE(cat->property("greeting").toString(), "Happy meow year!");
+        checkScene({2027, 1, 1}, {23, 59}, true, false, false);
+        QCOMPARE(cat->property("greeting").toString(), "Happy meow year!");
+        checkScene({2027, 1, 2}, {0, 0}, true, false, false);
+        QCOMPARE(cat->property("greeting").toString(), "It's getting late.");
         checkScene({2027, 12, 24}, {19, 0}, false, true, true);
         QCOMPARE(cat->property("greeting").toString(), "Evening~");
         const auto aboveEars = cat->mapToScene(QPointF(85, 24)).toPoint();
@@ -1364,6 +1369,23 @@ private slots:
         settings->setProperty("section", settings->property("developerSection"));
         QVERIFY(QMetaObject::invokeMethod(settings, "open"));
         QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
+        auto *shelf = root->findChild<QQuickItem *>("dictionaryShelf");
+        QVERIFY(shelf && shelf->isVisible());
+        QTRY_COMPARE(shelf->property("status").toInt(), 1);
+        QCOMPARE(shelf->opacity(), 0.28);
+        QCOMPARE(shelf->width(), 290.0);
+        QCOMPARE(backend.shelfPosition(), QPoint(0, 100));
+        const auto originalY = shelf->y();
+        for (const auto *name : {"shelfPositionX", "shelfPositionY"}) {
+            auto *slider = root->findChild<QQuickItem *>(name);
+            QVERIFY(slider);
+            slider->setProperty("value", 37);
+            QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
+        }
+        QCOMPARE(backend.shelfPosition(), QPoint(37, 37));
+        QVERIFY(shelf->x() > 0 && shelf->y() < originalY);
+        QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(37, 37));
+        QCOMPARE(cat->mapToScene(QPointF()), pos);
         auto *toggle = root->findChild<QObject *>("mascotClockSwitch");
         auto *input = root->findChild<QObject *>("mascotClockInput");
         auto *preview = root->findChild<QObject *>("mascotPreview");
@@ -1390,6 +1412,8 @@ private slots:
         field->setVisible(true);
         QCOMPARE(input->property("text").toString(), QString("1224193"));
         QVERIFY(cat->property("lit").toBool());
+        editTime("01-01 | 12:00", false);
+        QCOMPARE(preview->property("greeting").toString(), "Happy meow year!");
         editTime("12-24 | 19:30", false);
         QVERIFY(cat->property("lit").toBool() && cat->property("festive").toBool());
         editTime("02-30 | 10:00", true);
@@ -1403,6 +1427,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(settings, "close"));
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
+        QVERIFY(!shelf->isVisible());
     }
 
     void wordbookGroupsBySentenceSource()

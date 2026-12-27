@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QLockFile>
 #include <QFileSystemWatcher>
+#include <QPoint>
 #include <QProcess>
 #include <memory>
 #include <QNetworkAccessManager>
@@ -40,6 +41,7 @@ class Backend : public QObject {
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool spoilersRevealed READ spoilersRevealed NOTIFY spoilersRevealedChanged)
     Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
+    Q_PROPERTY(QPoint shelfPosition READ shelfPosition WRITE setShelfPosition NOTIFY shelfPositionChanged)
     Q_PROPERTY(int mascotPosition READ mascotPosition WRITE setMascotPosition NOTIFY mascotPositionChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
     Q_PROPERTY(QString accentOverride READ accentOverride WRITE setAccentOverride NOTIFY accentOverrideChanged)
@@ -170,6 +172,8 @@ public:
     Q_INVOKABLE void revealSpoilers();
     QString interfaceLanguage() const { return m_interfaceLanguage; }
     void setInterfaceLanguage(const QString &code);
+    QPoint shelfPosition() const { return m_shelfPosition; }
+    void setShelfPosition(QPoint position);
     int mascotPosition() const { return m_mascotPosition; }
     void setMascotPosition(int percent);
     bool animationsEnabled() const { return m_animationsEnabled; }
@@ -316,6 +320,7 @@ signals:
     void pronunciationEstimateFailed(const QString &word, const QString &error);
     void spoilersRevealedChanged();
     void interfaceLanguageChanged();
+    void shelfPositionChanged();
     void mascotPositionChanged();
     void animationsEnabledChanged();
     void accentOverrideChanged();
@@ -480,6 +485,7 @@ private:
     int m_fontSizePercent = 100;
     bool m_spoilersRevealed = false;
     QString m_interfaceLanguage;
+    QPoint m_shelfPosition{0, 100};
     int m_mascotPosition = 100;
     bool m_animationsEnabled = true;
     QString m_accentOverride;

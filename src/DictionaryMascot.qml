@@ -14,7 +14,9 @@ Canvas {
     property date localTime: new Date()
     readonly property int hour: localTime.getHours()
     readonly property bool sleeping: hour >= 22 || hour < 7
-    readonly property string greeting: sleeping ? qsTr("It's getting late.")
+    readonly property bool newYear: localTime.getMonth() === 0 && localTime.getDate() === 1
+    readonly property string greeting: newYear ? qsTr("Happy meow year!")
+        : sleeping ? qsTr("It's getting late.")
         : hour < 12 ? qsTr("Goood meowning~")
         : hour < 19 ? qsTr("Good afternoon~") : qsTr("Evening~")
     readonly property bool lit: hour >= 19 && hour < 22

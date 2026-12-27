@@ -4483,6 +4483,13 @@ void Backend::reloadAppearanceSettings()
         m_interfaceLanguage = language;
         emit interfaceLanguageChanged();
     }
+    auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(0, 100)).toPoint();
+    shelf.setX(qBound(0, shelf.x(), 100));
+    shelf.setY(qBound(0, shelf.y(), 100));
+    if (shelf != m_shelfPosition) {
+        m_shelfPosition = shelf;
+        emit shelfPositionChanged();
+    }
     const int position = qBound(0, m_appearanceSettings.value("mascotPosition", 100).toInt(), 100);
     if (position != m_mascotPosition) {
         m_mascotPosition = position;
@@ -4498,6 +4505,15 @@ void Backend::reloadAppearanceSettings()
         m_animationsEnabled = animations;
         emit animationsEnabledChanged();
     }
+}
+
+void Backend::setShelfPosition(QPoint position)
+{
+    if (position == m_shelfPosition || position.x() < 0 || position.x() > 100
+        || position.y() < 0 || position.y() > 100)
+        return;
+    m_appearanceSettings.setValue("shelfPosition", position);
+    reloadAppearanceSettings();
 }
 
 void Backend::setMascotPosition(int percent)
