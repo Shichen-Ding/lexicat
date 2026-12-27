@@ -1,1 +1,2 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
+- **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.
