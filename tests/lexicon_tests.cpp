@@ -3534,6 +3534,8 @@ exec "$real" -c "url.file://$root/server.insteadOf=https://github.com/tester/lex
         QVERIFY(backend.openedPracticeExercises().isEmpty());
         QVERIFY(lock->isVisible());
         QCOMPARE(count->property("text").toString(), QString("0/15"));
+        // The previous preview can leave the badge at its old position until the next frame.
+        QVERIFY(QMetaObject::invokeMethod(menu, "forceLayout"));
         QTRY_COMPARE(lock->y(), 0);
         QTRY_VERIFY(sentenceBadge->mapToScene(QPointF()).y() > lock->height());
         QTest::mouseClick(window, Qt::LeftButton, {},
