@@ -4343,6 +4343,11 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
         }
         m_searchText = {};
         m_notebook = notebook;
+        if (!m_notebook.isEmpty() && !m_booksUnlocked && !m_appearanceSettings.value("booksUnlocked").toBool()) {
+            m_appearanceSettings.setValue("booksUnlocked", true);
+            m_booksUnlocked = true;
+            emit booksUnlockedChanged();
+        }
         m_activityCounts.clear();
         if (!m_calendarUnlocked) checkCalendarStreak();
         emit notebookRowsChanged(changed, changed.isEmpty() || sentencesChanged);
@@ -4483,6 +4488,16 @@ void Backend::reloadAppearanceSettings()
         m_interfaceLanguage = language;
         emit interfaceLanguageChanged();
     }
+    const bool unlocked = m_appearanceSettings.value("booksUnlocked").toBool();
+    if (unlocked != m_booksUnlocked) {
+        m_booksUnlocked = unlocked;
+        emit booksUnlockedChanged();
+    }
+    const bool books = unlocked && m_appearanceSettings.value("shelfBooks").toBool();
+    if (books != m_shelfBooks) {
+        m_shelfBooks = books;
+        emit shelfBooksChanged();
+    }
     auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(0, 100)).toPoint();
     shelf.setX(qBound(0, shelf.x(), 100));
     shelf.setY(qBound(0, shelf.y(), 100));
@@ -4505,6 +4520,14 @@ void Backend::reloadAppearanceSettings()
         m_animationsEnabled = animations;
         emit animationsEnabledChanged();
     }
+}
+
+void Backend::setShelfBooks(bool visible)
+{
+    if (!m_booksUnlocked || visible == m_shelfBooks)
+        return;
+    m_appearanceSettings.setValue("shelfBooks", visible);
+    reloadAppearanceSettings();
 }
 
 void Backend::setShelfPosition(QPoint position)

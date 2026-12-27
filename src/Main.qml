@@ -152,6 +152,12 @@ ApplicationWindow {
         radius: 16
     }
 
+    DecorationStore {
+        id: store
+        preview: notebook.previewDecorations
+        background: NoticeBackground {}
+    }
+
     UpdateNotice { id: updateCard; objectName: "updateCard" }
     UpdateNotice {
         id: updatePreview
@@ -481,7 +487,7 @@ ApplicationWindow {
                         return Array.from(keys).concat(arrow)
                     return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
                 }
-                enabled: !notebook.settingsOpen && !linkedWordDrawer.visible
+                enabled: !notebook.settingsOpen && !store.visible && !linkedWordDrawer.visible
                     && (modelData.action !== "retry" || backend.status === "error")
                     && (!modelData.compactKey || (win.currentPage === "wordbook" && !win.typing
                         && notebook.wordNavigationAvailable && win.activeFocusItem?.parent !== railItems))
@@ -592,7 +598,7 @@ ApplicationWindow {
                 anchors.topMargin: win.headerMargin
                 readonly property int gap: win.shortWindow ? 3 : 7
                 readonly property int pitch: Math.min(win.navigationButtonSize + gap,
-                    Math.floor((railSettings.y - win.headerMargin - 4) / Math.max(1, railPages.count)))
+                    Math.floor((storeButton.y - win.headerMargin - 4) / Math.max(1, railPages.count)))
                 width: win.navigationButtonSize
                 height: pitch * railPages.count
                 z: 1
@@ -773,6 +779,44 @@ ApplicationWindow {
                 interval: 5000
             }
             ToolButton {
+                id: storeButton
+                objectName: "storeButton"
+                visible: !navigationRail.dragging
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: railSettings.top
+                anchors.bottomMargin: 4
+                width: 40
+                height: 40
+                display: AbstractButton.IconOnly
+                icon.source: "qrc:/icons/store.svg"
+                icon.color: store.visible ? win.accentColor : "#9898a2"
+                icon.width: win.navigationIconSize
+                icon.height: win.navigationIconSize
+                Accessible.name: store.title
+                hoverEnabled: true
+                ClickCursor {}
+                background: NavigationBackground {
+                    motionEnabled: navigationRail.motionEnabled
+                    pressed: storeButton.down
+                    hoverActive: storeButton.hovered || storeButton.visualFocus
+                    ink: storeButton.Material.rippleColor
+                }
+                HoverHandler {
+                    acceptedDevices: PointerDevice.Mouse
+                    onHoveredChanged: {
+                        if (hovered && win.active && !navigationRail.dragging)
+                            navigationTooltip.begin(storeButton, store.title)
+                        else
+                            navigationTooltip.leave(storeButton)
+                    }
+                }
+                onClicked: {
+                    navigationTooltip.suppress()
+                    backend.clearSuggestions()
+                    store.open()
+                }
+            }
+            ToolButton {
                 id: railSettings
                 visible: !navigationRail.dragging
                 ClickCursor {}
@@ -895,6 +939,7 @@ ApplicationWindow {
             height: Math.max(0, scroll.height + mascot.footerSpace - 14)
             DictionaryShelf {
                 objectName: "dictionaryShelf"
+                showBooks: notebook.previewDecorations || backend.shelfBooks
                 width: Math.min(290, Math.max(0, parent.width - mascot.width))
             }
         }

@@ -7,6 +7,8 @@ import "Typography.js" as Typography
 ColumnLayout {
     id: panel
     required property bool motionEnabled
+    required property bool previewDecorations
+    signal decorationPreviewRequested(bool enabled)
     required property var testTime
     signal testTimeRequested(var value)
     signal previewRequested(string page)
@@ -159,7 +161,16 @@ ColumnLayout {
             Item {
                 Layout.fillWidth: true
                 implicitHeight: 64
-                DictionaryShelf { width: Math.min(145, parent.width * 0.6) }
+                DictionaryShelf {
+                    width: Math.min(145, parent.width * 0.6)
+                    showBooks: panel.previewDecorations || backend.shelfBooks
+                }
+            }
+            Switch {
+                objectName: "previewDecorations"
+                text: qsTr("Preview all decorations")
+                checked: panel.previewDecorations
+                onToggled: panel.decorationPreviewRequested(checked)
             }
             ShelfAxis { horizontal: true }
             ShelfAxis { horizontal: false }

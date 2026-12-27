@@ -41,6 +41,8 @@ class Backend : public QObject {
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool spoilersRevealed READ spoilersRevealed NOTIFY spoilersRevealedChanged)
     Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
+    Q_PROPERTY(bool booksUnlocked READ booksUnlocked NOTIFY booksUnlockedChanged)
+    Q_PROPERTY(bool shelfBooks READ shelfBooks WRITE setShelfBooks NOTIFY shelfBooksChanged)
     Q_PROPERTY(QPoint shelfPosition READ shelfPosition WRITE setShelfPosition NOTIFY shelfPositionChanged)
     Q_PROPERTY(int mascotPosition READ mascotPosition WRITE setMascotPosition NOTIFY mascotPositionChanged)
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled WRITE setAnimationsEnabled NOTIFY animationsEnabledChanged)
@@ -172,6 +174,9 @@ public:
     Q_INVOKABLE void revealSpoilers();
     QString interfaceLanguage() const { return m_interfaceLanguage; }
     void setInterfaceLanguage(const QString &code);
+    bool booksUnlocked() const { return m_booksUnlocked; }
+    bool shelfBooks() const { return m_shelfBooks; }
+    void setShelfBooks(bool visible);
     QPoint shelfPosition() const { return m_shelfPosition; }
     void setShelfPosition(QPoint position);
     int mascotPosition() const { return m_mascotPosition; }
@@ -320,6 +325,8 @@ signals:
     void pronunciationEstimateFailed(const QString &word, const QString &error);
     void spoilersRevealedChanged();
     void interfaceLanguageChanged();
+    void booksUnlockedChanged();
+    void shelfBooksChanged();
     void shelfPositionChanged();
     void mascotPositionChanged();
     void animationsEnabledChanged();
@@ -485,6 +492,8 @@ private:
     int m_fontSizePercent = 100;
     bool m_spoilersRevealed = false;
     QString m_interfaceLanguage;
+    bool m_booksUnlocked = false;
+    bool m_shelfBooks = false;
     QPoint m_shelfPosition{0, 100};
     int m_mascotPosition = 100;
     bool m_animationsEnabled = true;

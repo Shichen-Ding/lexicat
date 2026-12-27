@@ -14,6 +14,7 @@ Column {
     required property NavigationModel navigationModel
     // Retain the test clock when the Developer settings loader closes.
     property var mascotTestTime: null
+    property bool previewDecorations: false
     property string selectedWord: ""
     property real viewportHeight: 0
     property int headingSearchGap: 16
@@ -854,6 +855,8 @@ Column {
                         active: settingsDialog.visible && visible
                         sourceComponent: DeveloperSettings {
                             motionEnabled: settingsDialog.motionEnabled
+                            previewDecorations: notebook.previewDecorations
+                            onDecorationPreviewRequested: enabled => notebook.previewDecorations = enabled
                             testTime: notebook.mascotTestTime
                             onTestTimeRequested: value => notebook.mascotTestTime = value
                             onPreviewRequested: page => notebook.startPreview(page)

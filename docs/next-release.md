@@ -1,2 +1,3 @@
-- **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window. Move the Dictionary shelf in Developer settings.
+- **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
+- **Decoration store** Open the store in the sidebar to choose decorations for your Dictionary shelf.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.
