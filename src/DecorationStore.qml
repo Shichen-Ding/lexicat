@@ -189,8 +189,21 @@ ColumnLayout {
                     visible: card.unlocked && !store.replay
                     checkable: true
                     Accessible.name: cardTitle.text + " · " + qsTr("Appearance")
+                    readonly property bool placed: !store.preview && backend.decorations[card.toggle]
+                    // Keep placement keyboard-accessible without permanent slot controls.
+                    readonly property int slot: backend.decorations[card.kind + "Slot"]
+                    readonly property string placement: (Slots.isFloor(slot) ? qsTr("Floor")
+                        : Slots.upper(slot) ? qsTr("Shelf 2") : qsTr("Shelf 1"))
+                        + " · " + qsTr("Slot %1").arg(Slots.column(slot) + 1)
+                    Accessible.description: placed ? description.text + " " + placement : description.text
+                    function moveSlot(step) {
+                        backend.setDecoration(card.kind + "Slot",
+                            Slots.adjacent(slot, step, backend.decorationSlotCount(card.kind), backend.decorations))
+                    }
+                    Keys.onLeftPressed: event => { if (placed) moveSlot(-1); else event.accepted = false }
+                    Keys.onRightPressed: event => { if (placed) moveSlot(1); else event.accepted = false }
                     ToolTip.visible: hovered || visualFocus
-                    ToolTip.text: qsTr("Appearance")
+                    ToolTip.text: visualFocus && placed ? "←  " + placement + "  →" : qsTr("Appearance")
                     ToolTip.delay: 500
                     onClicked: card.acknowledge()
                     ClickCursor {}
@@ -249,46 +262,15 @@ ColumnLayout {
             }
             SettingsCaption {
                 visible: card.unlocked && card.kind === "chest"
-                text: backend.decorations.shelfChest
-                    ? qsTr("Drag items into the chest to store them. Click it to take them out.")
-                    : qsTr("Once added, the chest can be moved but cannot be removed.")
+                text: qsTr("Drag items into the chest to store them. Click it to take them out.")
             }
             Item { visible: card.unlocked; Layout.fillHeight: true }
-            RowLayout {
-                visible: card.unlocked && !store.replay
-                Layout.fillWidth: true
-                SettingsCaption {
-                    objectName: card.kind + "Condition"
-                    text: card.condition
-                    color: Window.window.textSecondary
-                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
-                }
-                Switch {
-                    objectName: "store" + card.suffix
-                    visible: card.unlocked
-                    Accessible.name: cardTitle.text
-                    font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
-                    enabled: !store.preview && !store.replay && card.unlocked && !(card.kind === "chest" && checked)
-                    checked: store.preview || backend.decorations[card.toggle]
-                    onToggled: {
-                        card.acknowledge()
-                        backend.setDecoration(card.toggle, checked ? 1 : 0)
-                    }
-                    // Keep placement keyboard-accessible without permanent slot controls.
-                    readonly property int slot: backend.decorations[card.kind + "Slot"]
-                    readonly property string placement: (Slots.isFloor(slot) ? qsTr("Floor")
-                        : Slots.upper(slot) ? qsTr("Shelf 2") : qsTr("Shelf 1"))
-                        + " · " + qsTr("Slot %1").arg(Slots.column(slot) + 1)
-                    Accessible.description: checked ? description.text + " " + placement : description.text
-                    ToolTip.visible: visualFocus && checked
-                    ToolTip.text: "←  " + placement + "  →"
-                    function moveSlot(step) {
-                        backend.setDecoration(card.kind + "Slot",
-                            Slots.adjacent(slot, step, backend.decorationSlotCount(card.kind), backend.decorations))
-                    }
-                    Keys.onLeftPressed: event => { if (checked) moveSlot(-1); else event.accepted = false }
-                    Keys.onRightPressed: event => { if (checked) moveSlot(1); else event.accepted = false }
-                }
+            SettingsCaption {
+                objectName: card.kind + "Condition"
+                visible: card.unlocked && !store.replay && card.kind !== "chest"
+                text: card.condition
+                color: Window.window.textSecondary
+                font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
             }
             Loader {
                 Layout.fillWidth: true
@@ -308,7 +290,7 @@ ColumnLayout {
         rowSpacing: 10
         DecorationCard { kind: "book"; suffix: "Books"; label: qsTr("Books"); story: qsTr("A few old friends. One still has a bookmark where you fell asleep.") }
         DecorationCard { kind: "moon"; suffix: "Moon"; label: qsTr("Star and moon"); story: qsTr("A pocketful of night sky. Give the strings a tap and watch them sway.") }
-        DecorationCard { kind: "trophy"; suffix: "Trophy"; label: qsTr("Trophy"); story: qsTr("Awarded for looking up the same word one more time.") }
+        DecorationCard { kind: "trophy"; suffix: "Trophy"; label: qsTr("Trophy"); story: qsTr("A little gold star for all the practice no one saw.") }
         DecorationCard { kind: "clock"; suffix: "Clock"; label: qsTr("Alarm clock"); story: qsTr("Its bells have been silent ever since Lexicat learned to nap.") }
         DecorationCard { kind: "vase"; suffix: "Vase"; label: qsTr("Eucalyptus vase"); story: qsTr("A sprig of eucalyptus in a clay vase. Tap it to rustle the leaves.") }
         DecorationCard { kind: "pumpkin"; suffix: "Pumpkin"; label: qsTr("Carved pumpkin"); story: qsTr("A crooked grin for dark evenings. Tap to light it up.") }

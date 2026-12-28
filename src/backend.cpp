@@ -4463,6 +4463,7 @@ void Backend::setInterfaceLanguage(const QString &code)
 
 static QString decorationMilestone(const QString &kind)
 {
+    if (kind == "chest") return {}; // Always available.
     if (kind == "book") return "booksSentenceGoalMet";
     if (kind == "moon" || kind == "fan" || kind == "figure" || kind == "trophy")
         return kind + "Unlocked";
@@ -4581,13 +4582,15 @@ void Backend::reloadAppearanceSettings()
     QVariantMap decorations;
     QSet<int> topSlots, hangingSlots;
     const auto load = [&](const QString &prefix, const QString &toggle, int slot, int size = 60) {
-        const bool earned = m_appearanceSettings.value(decorationMilestone(prefix)).toBool();
+        const auto milestone = decorationMilestone(prefix);
+        const bool permanent = milestone.isEmpty();
+        const bool earned = permanent || m_appearanceSettings.value(milestone).toBool();
         if (earned) {
             available.append(toggle);
-            if (pending.contains(prefix))
+            if (!permanent && pending.contains(prefix))
                 fresh.append(prefix);
         }
-        decorations[toggle] = earned && m_appearanceSettings.value(toggle).toBool();
+        decorations[toggle] = permanent || (earned && m_appearanceSettings.value(toggle).toBool());
         const auto slotKey = prefix + "Slot";
         int saved = m_appearanceSettings.value(slotKey, slot).toInt();
         const int capacity = decorationSlotCount(prefix);
