@@ -1388,6 +1388,9 @@ private slots:
         QTRY_COMPARE(board->property("status").toInt(), 1);
         QCOMPARE(board->opacity(), 0.28);
         QVERIFY(!backend.booksUnlocked() && !books->isVisible());
+        auto *showFirst = root->findChild<QQuickItem *>("showShelf1");
+        auto *showSecond = root->findChild<QQuickItem *>("showShelf2");
+        QVERIFY(showFirst && showSecond);
         const auto emptyPosition = board->mapToScene(QPointF());
         backend.setDecoration("shelfBooks", true);
         QVERIFY(!backend.decorations().value("shelfBooks").toBool());
@@ -1395,6 +1398,26 @@ private slots:
         QTRY_VERIFY(books->isVisible());
         QCOMPARE(board->mapToScene(QPointF()), emptyPosition);
         QTRY_COMPARE(books->property("status").toInt(), 1);
+        auto *hanging = root->findChild<QQuickItem *>("shelfMoon");
+        QVERIFY(hanging && hanging->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(showFirst, "click"));
+        QVERIFY(!shelf->isVisible() && !books->isVisible() && upper->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(showSecond, "click"));
+        QVERIFY(!upper->isVisible() && !hanging->isVisible());
+        {
+            Backend restored(dir.path());
+            QVERIFY(!restored.decorations().value("showShelf1").toBool());
+            QVERIFY(!restored.decorations().value("showShelf2").toBool());
+        }
+        backend.setDecoration("bookSlot", 10);
+        QVERIFY(books->isVisible());
+        backend.setDecoration("bookSlot", 0);
+        QVERIFY(QMetaObject::invokeMethod(showFirst, "click"));
+        QVERIFY(books->isVisible() && !upper->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(showSecond, "click"));
+        QVERIFY(hanging->isVisible());
+        QCOMPARE(board->mapToScene(QPointF()), emptyPosition);
+        QCOMPARE(cat->mapToScene(QPointF()), pos);
         QVERIFY(!backend.booksUnlocked() && !backend.decorations().value("shelfBooks").toBool());
         QVERIFY(QMetaObject::invokeMethod(previewAll, "click"));
         QTRY_VERIFY(!books->isVisible());

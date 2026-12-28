@@ -7,9 +7,17 @@ function id(index) {
     return index < boardIds.length ? boardIds[index] : index
 }
 
-function adjacent(slot, step, count) {
-    const index = isFloor(slot) ? slot : boardIds.indexOf(slot)
-    return id((index + step + count) % count)
+function available(slot, decorations) {
+    return isFloor(slot) || (upper(slot) ? decorations.showShelf2 : decorations.showShelf1)
+}
+
+function adjacent(slot, step, count, decorations) {
+    let index = isFloor(slot) ? slot : boardIds.indexOf(slot)
+    for (let i = 0; i < count; ++i) {
+        index = (index + step + count) % count
+        if (available(id(index), decorations)) return id(index)
+    }
+    return slot
 }
 
 function upper(slot) {

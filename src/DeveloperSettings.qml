@@ -129,6 +129,18 @@ ColumnLayout {
     SettingsCard {
         contentItem: ColumnLayout {
             Switch {
+                objectName: "showShelf1"
+                text: qsTr("Show shelf 1")
+                checked: backend.decorations.showShelf1
+                onToggled: backend.setDecoration("showShelf1", checked ? 1 : 0)
+            }
+            Switch {
+                objectName: "showShelf2"
+                text: qsTr("Show shelf 2")
+                checked: backend.decorations.showShelf2
+                onToggled: backend.setDecoration("showShelf2", checked ? 1 : 0)
+            }
+            Switch {
                 objectName: "previewDecorations"
                 text: qsTr("Preview all decorations")
                 checked: panel.previewDecorations

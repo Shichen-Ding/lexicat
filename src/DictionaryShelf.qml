@@ -4,6 +4,7 @@ import "ShelfSlots.js" as Slots
 Item {
     id: shelf
     property bool second: false
+    visible: second ? backend.decorations.showShelf2 : backend.decorations.showShelf1
     readonly property point position: second ? backend.secondShelfPosition : backend.shelfPosition
     // Preserve the original default layout with a fixed top inset.
     readonly property real travel: Math.max(0, parent.height - height)

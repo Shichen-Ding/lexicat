@@ -58,7 +58,7 @@ ColumnLayout {
                 ToolTip.text: "←  " + placement + "  →"
                 function moveSlot(step) {
                     backend.setDecoration(card.kind + "Slot",
-                        Slots.adjacent(slot, step, backend.decorationSlotCount(card.kind)))
+                        Slots.adjacent(slot, step, backend.decorationSlotCount(card.kind), backend.decorations))
                 }
                 Keys.onLeftPressed: event => { if (checked) moveSlot(-1); else event.accepted = false }
                 Keys.onRightPressed: event => { if (checked) moveSlot(1); else event.accepted = false }

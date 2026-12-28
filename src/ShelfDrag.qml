@@ -24,6 +24,7 @@ Item {
         let best = Infinity
         for (let i = 0; i < targets.count; ++i) {
             const target = targets.itemAt(i)
+            if (!target.visible) continue
             const dx = Math.abs(pointer.x - target.x - target.width / 2)
             const dy = Math.abs(pointer.y - target.y - target.height / 2)
             const distance = dx * dx + dy * dy
@@ -44,7 +45,7 @@ Item {
             readonly property int slot: Slots.id(index)
             readonly property Item board: Slots.isFloor(slot) ? placementLayer.floorBoard
                 : Slots.upper(slot) ? placementLayer.second : placementLayer.first
-            visible: placementLayer.dragging || slot !== placementLayer.decoration.slot
+            visible: board.visible && (placementLayer.dragging || slot !== placementLayer.decoration.slot)
             readonly property real hitWidth: slot === 15 ? board.extraWidth : board.pitch
             width: Math.min(hitWidth, board.width * 64 / 290,
                             placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)

@@ -91,6 +91,7 @@ ApplicationWindow {
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
     readonly property bool fanRunning: backend.decorations.fanPower
+        && Slots.available(backend.decorations.fanSlot, backend.decorations)
         && (backend.decorations.shelfFan || notebook.previewDecorations)
     readonly property bool fanMotion: fanRunning && navigationRail.motionEnabled && visible
         && visibility !== Window.Minimized
@@ -956,7 +957,7 @@ ApplicationWindow {
                 required property string toggle
                 objectName: toggle
                 shelf: Slots.isFloor(slot) ? floorArea : Slots.upper(slot) ? upperShelf : primaryShelf
-                visible: notebook.previewDecorations || backend.decorations[toggle]
+                visible: shelf.visible && (notebook.previewDecorations || backend.decorations[toggle])
                 opacity: moving ? 0 : alphaPercent / 100
             }
             Ornament { id: shelfBooks; kind: "book"; toggle: "shelfBooks"; moving: placement.dragging }
