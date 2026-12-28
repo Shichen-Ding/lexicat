@@ -1935,6 +1935,20 @@ private slots:
         auto *vase = root->findChild<QQuickItem *>("shelfVase");
         auto *pivot = vase->findChild<QObject *>("leafPivot");
         QVERIFY(pivot);
+        // The floor fan overlaps the lower hanging slot in this layout.
+        backend.setDecoration("moonSlot", 6);
+        const auto pendants = moon->findChildren<QObject *>("pendantPivot");
+        QCOMPARE(pendants.size(), 2);
+        clickArt(moon);
+        clickArt(charm);
+        if (motion) {
+            QTRY_VERIFY(qAbs(charm->rotation()) > 1);
+            for (auto *pivot : pendants)
+                QTRY_VERIFY(qAbs(pivot->property("angle").toReal()) > 1);
+            QTRY_COMPARE(charm->rotation(), 0.0);
+            for (auto *pivot : pendants)
+                QTRY_COMPARE(pivot->property("angle").toReal(), 0.0);
+        }
         const auto vasePosition = vase->position();
         clickArt(vase);
         if (motion) {
@@ -1942,10 +1956,14 @@ private slots:
             QTRY_COMPARE(pivot->property("angle").toReal(), 0.0);
         }
         QCOMPARE(vase->position(), vasePosition);
+        clickArt(charm);
         backend.setAnimationsEnabled(false);
+        clickArt(moon);
         clickArt(vase);
         QTest::qWait(100);
         QCOMPARE(pivot->property("angle").toReal(), 0.0);
+        QCOMPARE(charm->rotation(), 0.0);
+        QCOMPARE(moon->property("swingProgress").toReal(), 1.0);
         dragDecoration(pumpkin, QPoint(410, 80));
         QVERIFY(!backend.decorations().value("pumpkinLit").toBool());
         clickArt(pumpkin);

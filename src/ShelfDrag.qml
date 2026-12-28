@@ -11,6 +11,7 @@ Item {
     signal openRequested()
     property bool canSpin: false
     signal spinRequested()
+    signal swingRequested()
     readonly property bool canStore: dragging && decoration !== chest && chest.visible
         && chest.opacity > 0 && chest.width > 0
     // Test against the open silhouette, independent of the animated lid.
@@ -111,16 +112,20 @@ Item {
         readonly property bool isChest: placementLayer.decoration === placementLayer.chest
         readonly property bool pumpkin: placementLayer.decoration.kind === "pumpkin"
         readonly property bool vase: placementLayer.decoration.kind === "vase"
-        readonly property bool interactive: placementLayer.canSpin || fan || isChest || pumpkin || (vase && placementLayer.motionEnabled)
+        readonly property bool interactive: placementLayer.canSpin || fan || isChest || pumpkin
+            || ((vase || placementLayer.decoration.hanging) && placementLayer.motionEnabled)
         activeFocusOnTab: interactive
         Accessible.ignored: !interactive
         Accessible.role: fan || pumpkin ? Accessible.CheckBox : Accessible.Button
-        Accessible.name: placementLayer.canSpin ? qsTr("Pinwheel") : isChest ? qsTr("Chest") : pumpkin ? qsTr("Carved pumpkin")
+        Accessible.name: placementLayer.decoration.kind === "moon" ? qsTr("Star and moon")
+            : placementLayer.decoration.kind === "charm" ? qsTr("Teru teru bōzu")
+            : placementLayer.canSpin ? qsTr("Pinwheel") : isChest ? qsTr("Chest") : pumpkin ? qsTr("Carved pumpkin")
             : vase ? qsTr("Eucalyptus vase") : qsTr("Fan power")
         Accessible.checked: pumpkin ? backend.decorations.pumpkinLit : fan && backend.decorations.fanPower
         Accessible.onPressAction: activate()
         function activate() {
-            if (placementLayer.canSpin) placementLayer.spinRequested()
+            if (placementLayer.decoration.hanging) placementLayer.swingRequested()
+            else if (placementLayer.canSpin) placementLayer.spinRequested()
             else if (isChest) placementLayer.openRequested()
             else if (vase && placementLayer.motionEnabled) placementLayer.decoration.wiggleLeaves(true)
             else if (pumpkin) backend.setDecoration("pumpkinLit", backend.decorations.pumpkinLit ? 0 : 1)

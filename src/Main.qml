@@ -981,14 +981,69 @@ ApplicationWindow {
                 opacity: moving ? 0 : alphaPercent / 100
             }
             Ornament { id: shelfBooks; kind: "book"; toggle: "shelfBooks"; moving: placement.dragging }
-            Ornament { id: shelfMoon; kind: "moon"; toggle: "shelfMoon"; moving: moonPlacement.dragging }
+            component HangingOrnament: Ornament {
+                id: hangingArt
+                property real swingProgress: 1
+                readonly property bool canSwing: visible && !moving && navigationRail.motionEnabled
+                onCanSwingChanged: if (!canSwing) { swing.stop(); swingProgress = 1 }
+                function sway(cycles) {
+                    return 15 * Math.sin(swingProgress * cycles * 2 * Math.PI) * (1 - swingProgress) ** 2
+                }
+                function nudge() { if (canSwing) swing.restart() }
+                NumberAnimation {
+                    id: swing
+                    target: hangingArt
+                    property: "swingProgress"
+                    from: 0
+                    to: 1
+                    duration: 1500
+                }
+            }
+            HangingOrnament {
+                id: shelfMoon
+                kind: "moon"
+                toggle: "shelfMoon"
+                moving: moonPlacement.dragging
+                source: ""
+                // Split the shared sprite at rest so each string pivots at its own hook.
+                component Pendant: Item {
+                    id: pendant
+                    required property int hook
+                    required property real cycles
+                    width: shelfMoon.width / 2
+                    height: shelfMoon.height
+                    clip: true
+                    transform: Rotation {
+                        origin.x: pendant.hook * shelfMoon.width / 96 - pendant.x
+                        objectName: "pendantPivot"
+                        angle: shelfMoon.sway(pendant.cycles)
+                    }
+                    Image {
+                        x: -parent.x
+                        width: shelfMoon.width
+                        height: shelfMoon.height
+                        sourceSize: shelfMoon.sourceSize
+                        source: visible ? "qrc:/icons/shelf-moon.svg" : ""
+                        Accessible.ignored: true
+                    }
+                }
+                Pendant { hook: 27; cycles: 2.5 }
+                Pendant { x: width; hook: 72; cycles: 2 }
+            }
             Ornament { id: shelfTrophy; kind: "trophy"; toggle: "shelfTrophy"; moving: trophyPlacement.dragging }
             Ornament { id: shelfClock; kind: "clock"; toggle: "shelfClock"; moving: clockPlacement.dragging }
             Ornament { id: shelfVase; kind: "vase"; toggle: "shelfVase"; moving: vasePlacement.dragging }
             Ornament { id: shelfPumpkin; kind: "pumpkin"; toggle: "shelfPumpkin"; moving: pumpkinPlacement.dragging }
             Ornament { id: shelfStack; kind: "stack"; toggle: "shelfStack"; moving: stackPlacement.dragging }
             Ornament { id: shelfFigure; kind: "figure"; toggle: "shelfFigure"; moving: figurePlacement.dragging }
-            Ornament { id: shelfCharm; kind: "charm"; toggle: "shelfCharm"; moving: charmPlacement.dragging }
+            HangingOrnament {
+                id: shelfCharm
+                kind: "charm"
+                toggle: "shelfCharm"
+                moving: charmPlacement.dragging
+                transformOrigin: Item.Top
+                rotation: sway(1.5)
+            }
             Ornament { id: shelfPinwheel; kind: "pinwheel"; toggle: "shelfPinwheel"; moving: pinwheelPlacement.dragging }
             Ornament { id: shelfFan; kind: "fan"; toggle: "shelfFan"; moving: fanPlacement.dragging }
             Ornament {
@@ -1059,14 +1114,14 @@ ApplicationWindow {
         }
 
         SceneDrag { id: placement; decoration: shelfBooks }
-        SceneDrag { id: moonPlacement; decoration: shelfMoon }
+        SceneDrag { id: moonPlacement; decoration: shelfMoon; onSwingRequested: shelfMoon.nudge() }
         SceneDrag { id: trophyPlacement; decoration: shelfTrophy }
         SceneDrag { id: clockPlacement; decoration: shelfClock }
         SceneDrag { id: vasePlacement; decoration: shelfVase }
         SceneDrag { id: pumpkinPlacement; decoration: shelfPumpkin }
         SceneDrag { id: stackPlacement; decoration: shelfStack }
         SceneDrag { id: figurePlacement; decoration: shelfFigure }
-        SceneDrag { id: charmPlacement; decoration: shelfCharm }
+        SceneDrag { id: charmPlacement; decoration: shelfCharm; onSwingRequested: shelfCharm.nudge() }
         SceneDrag {
             id: pinwheelPlacement
             decoration: shelfPinwheel
