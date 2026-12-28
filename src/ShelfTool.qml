@@ -13,13 +13,19 @@ Popup {
     readonly property bool showClock: preview || backend.decorations.shelfClock
     readonly property bool showVase: preview || backend.decorations.shelfVase
     readonly property bool showPumpkin: preview || backend.decorations.shelfPumpkin
+    readonly property bool showStack: preview || backend.decorations.shelfStack
+    readonly property bool showFigure: preview || backend.decorations.shelfFigure
+    readonly property bool showCharm: preview || backend.decorations.shelfCharm
     readonly property var available: [
         {key: "book", label: qsTr("Books"), shown: showBooks},
         {key: "moon", label: qsTr("Star and moon"), shown: showMoon},
         {key: "trophy", label: qsTr("Trophy"), shown: showTrophy},
         {key: "clock", label: qsTr("Alarm clock"), shown: showClock},
         {key: "vase", label: qsTr("Eucalyptus vase"), shown: showVase},
-        {key: "pumpkin", label: qsTr("Carved pumpkin"), shown: showPumpkin}
+        {key: "pumpkin", label: qsTr("Carved pumpkin"), shown: showPumpkin},
+        {key: "stack", label: qsTr("Book stack"), shown: showStack},
+        {key: "figure", label: qsTr("Lexicat figure"), shown: showFigure},
+        {key: "charm", label: qsTr("Teru teru bōzu"), shown: showCharm}
     ].filter(item => item.shown)
     parent: Overlay.overlay
     modal: false

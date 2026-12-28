@@ -4449,6 +4449,11 @@ void Backend::setInterfaceLanguage(const QString &code)
     reloadAppearanceSettings();
 }
 
+static bool hangingSlot(const QString &key)
+{
+    return key == "moonSlot" || key == "charmSlot";
+}
+
 void Backend::reloadAppearanceSettings()
 {
     m_appearanceSettings.sync();
@@ -4495,29 +4500,31 @@ void Backend::reloadAppearanceSettings()
         emit booksUnlockedChanged();
     }
     QVariantMap decorations;
-    QSet<int> occupied;
-    const auto load = [&](const QString &prefix, const QString &toggle, int slot, int opacity, bool hanging = false) {
+    QSet<int> topSlots, hangingSlots;
+    const auto load = [&](const QString &prefix, const QString &toggle, int slot, int opacity, int size = 60) {
         decorations[toggle] = unlocked && m_appearanceSettings.value(toggle).toBool();
         const auto slotKey = prefix + "Slot";
         int saved = m_appearanceSettings.value(slotKey, slot).toInt();
         if (saved < 0 || saved >= 2 * shelfSlots())
             saved = slot;
-        if (!hanging) {
-            // Old profiles may already have books in a new decoration's default slot.
-            while (occupied.contains(saved))
-                saved = (saved + 1) % (2 * shelfSlots());
-            occupied.insert(saved);
-        }
+        // Resolve older profiles first, independently on each side of the boards.
+        auto &occupied = hangingSlot(slotKey) ? hangingSlots : topSlots;
+        for (int i = 0; i < 2 * shelfSlots() && occupied.contains(saved); ++i)
+            saved = (saved + 1) % (2 * shelfSlots());
+        occupied.insert(saved);
         decorations[slotKey] = saved;
-        decorations[prefix + "Size"] = qBound(25, m_appearanceSettings.value(prefix + "Size", 60).toInt(), 150);
+        decorations[prefix + "Size"] = qBound(25, m_appearanceSettings.value(prefix + "Size", size).toInt(), 150);
         decorations[prefix + "Opacity"] = qBound(0, m_appearanceSettings.value(prefix + "Opacity", opacity).toInt(), 100);
     };
     load("book", "shelfBooks", 0, 45);
-    load("moon", "shelfMoon", 6, 80, true);
+    load("moon", "shelfMoon", 6, 80);
     load("trophy", "shelfTrophy", 4, 80);
     load("clock", "shelfClock", 1, 80);
     load("vase", "shelfVase", 5, 80);
     load("pumpkin", "shelfPumpkin", 7, 80);
+    load("stack", "shelfStack", 3, 80, 54);
+    load("figure", "shelfFigure", 6, 80);
+    load("charm", "shelfCharm", 4, 80, 44);
     decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
     if (decorations != m_decorations) {
         m_decorations = decorations;
@@ -4574,6 +4581,17 @@ QString Backend::clockArtwork(int color) const
     return "data:image/svg+xml;base64," + QString::fromLatin1(svg.toBase64());
 }
 
+QString Backend::charmArtwork(const QString &accent) const
+{
+    static const QByteArray original = [] {
+        QFile file(":/icons/shelf-charm.svg");
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }();
+    QByteArray svg = original;
+    svg.replace("#BE99AC", QColor(accent).name().toLatin1());
+    return "data:image/svg+xml;base64," + QString::fromLatin1(svg.toBase64());
+}
+
 void Backend::setDecoration(const QString &key, int value)
 {
     if (!m_decorations.contains(key) || m_decorations.value(key).toInt() == value)
@@ -4585,15 +4603,12 @@ void Backend::setDecoration(const QString &key, int value)
     } else if (key.endsWith("Slot")) {
         if (value < 0 || value >= 2 * shelfSlots())
             return;
-        if (key != "moonSlot") {
-            // Save the complete arrangement, including defaults resolved for older profiles.
-            for (const auto &other : m_decorations.keys()) {
-                if (other == "moonSlot" || !other.endsWith("Slot"))
-                    continue;
-                const int current = m_decorations.value(other).toInt();
-                if (key != other)
-                    m_appearanceSettings.setValue(other, current == value ? m_decorations.value(key).toInt() : current);
-            }
+        // Keep resolved defaults stable when swapping an occupied slot.
+        for (const auto &other : m_decorations.keys()) {
+            if (other == key || !other.endsWith("Slot") || hangingSlot(other) != hangingSlot(key))
+                continue;
+            const int current = m_decorations.value(other).toInt();
+            m_appearanceSettings.setValue(other, current == value ? m_decorations.value(key).toInt() : current);
         }
         m_appearanceSettings.setValue(key, value);
     } else {

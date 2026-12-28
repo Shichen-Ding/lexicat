@@ -57,7 +57,7 @@ ColumnLayout {
             SettingsCaption {
                 id: description
                 text: store.preview ? qsTr("Previewing all decorations. Your collection is unchanged.")
-                    : backend.booksUnlocked ? (card.kind === "moon" ? qsTr("Hang beneath a shelf.") : qsTr("Show on the Dictionary shelf."))
+                    : backend.booksUnlocked ? (art.hanging ? qsTr("Hang beneath a shelf.") : qsTr("Show on the Dictionary shelf."))
                     : qsTr("Save your first word in Wordbook to unlock.")
             }
         }
@@ -75,5 +75,8 @@ ColumnLayout {
         DecorationCard { kind: "clock"; suffix: "Clock"; label: qsTr("Alarm clock") }
         DecorationCard { kind: "vase"; suffix: "Vase"; label: qsTr("Eucalyptus vase") }
         DecorationCard { kind: "pumpkin"; suffix: "Pumpkin"; label: qsTr("Carved pumpkin") }
+        DecorationCard { kind: "stack"; suffix: "Stack"; label: qsTr("Book stack") }
+        DecorationCard { kind: "figure"; suffix: "Figure"; label: qsTr("Lexicat figure") }
+        DecorationCard { kind: "charm"; suffix: "Charm"; label: qsTr("Teru teru bōzu") }
     }
 }

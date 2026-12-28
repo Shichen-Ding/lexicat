@@ -183,6 +183,7 @@ public:
     Q_INVOKABLE void setDecoration(const QString &key, int value);
     QStringList clockColors() const;
     Q_INVOKABLE QString clockArtwork(int color) const;
+    Q_INVOKABLE QString charmArtwork(const QString &accent) const;
     QPoint shelfPosition() const { return m_shelfPosition; }
     QPoint secondShelfPosition() const { return m_secondShelfPosition; }
     void setShelfPosition(QPoint position);

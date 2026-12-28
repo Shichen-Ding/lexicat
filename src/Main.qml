@@ -918,6 +918,7 @@ ApplicationWindow {
             readonly property bool dragging: placement.dragging || moonPlacement.dragging
                 || trophyPlacement.dragging || clockPlacement.dragging
                 || vasePlacement.dragging || pumpkinPlacement.dragging
+                || stackPlacement.dragging || figurePlacement.dragging || charmPlacement.dragging
             component Ornament: ShelfDecoration {
                 required property bool moving
                 required property string toggle
@@ -932,6 +933,9 @@ ApplicationWindow {
             Ornament { id: shelfClock; kind: "clock"; toggle: "shelfClock"; moving: clockPlacement.dragging }
             Ornament { id: shelfVase; kind: "vase"; toggle: "shelfVase"; moving: vasePlacement.dragging }
             Ornament { id: shelfPumpkin; kind: "pumpkin"; toggle: "shelfPumpkin"; moving: pumpkinPlacement.dragging }
+            Ornament { id: shelfStack; kind: "stack"; toggle: "shelfStack"; moving: stackPlacement.dragging }
+            Ornament { id: shelfFigure; kind: "figure"; toggle: "shelfFigure"; moving: figurePlacement.dragging }
+            Ornament { id: shelfCharm; kind: "charm"; toggle: "shelfCharm"; moving: charmPlacement.dragging }
             DictionaryShelf {
                 id: upperShelf
                 second: true
@@ -963,6 +967,9 @@ ApplicationWindow {
         SceneDrag { id: clockPlacement; decoration: shelfClock }
         SceneDrag { id: vasePlacement; decoration: shelfVase }
         SceneDrag { id: pumpkinPlacement; decoration: shelfPumpkin }
+        SceneDrag { id: stackPlacement; decoration: shelfStack }
+        SceneDrag { id: figurePlacement; decoration: shelfFigure }
+        SceneDrag { id: charmPlacement; decoration: shelfCharm }
 
         DictionaryMascot {
             id: mascot

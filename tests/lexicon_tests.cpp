@@ -1585,10 +1585,16 @@ private slots:
         backend.setDecoration("moonOpacity", 68);
         QCOMPARE(moon->width(), 72.0);
         QCOMPARE(moon->opacity(), 0.68);
-        for (const auto *name : {"storeTrophy", "storeClock", "storeVase", "storePumpkin"}) {
+        for (const auto *name : {"storeTrophy", "storeClock", "storeVase", "storePumpkin", "storeStack", "storeFigure", "storeCharm"}) {
             auto *toggle = store->findChild<QQuickItem *>(name);
             QVERIFY(toggle && QMetaObject::invokeMethod(toggle, "click"));
         }
+        const auto charmSlot = backend.decorations().value("charmSlot");
+        const auto figureSlot = backend.decorations().value("figureSlot");
+        backend.setDecoration("moonSlot", charmSlot.toInt());
+        QCOMPARE(backend.decorations().value("charmSlot").toInt(), 0);
+        QCOMPARE(backend.decorations().value("figureSlot"), figureSlot);
+        backend.setDecoration("moonSlot", 0);
         const auto vaseSlot = backend.decorations().value("vaseSlot");
         const auto pumpkinSlot = backend.decorations().value("pumpkinSlot");
         QVERIFY(vaseSlot != pumpkinSlot);
@@ -1604,6 +1610,8 @@ private slots:
         QCOMPARE(backend.decorations().value("clockColor").toInt(), 2);
         backend.setDecoration("clockColor", 99);
         Backend savedAppearance(dir.path());
+        QCOMPARE(savedAppearance.decorations().value("charmSlot"), charmSlot);
+        QCOMPARE(savedAppearance.decorations().value("figureSlot"), figureSlot);
         QCOMPARE(savedAppearance.decorations().value("vaseSlot"), pumpkinSlot);
         QCOMPARE(savedAppearance.decorations().value("pumpkinSlot"), vaseSlot);
         QCOMPARE(savedAppearance.decorations().value("vaseSize").toInt(), 150);
@@ -1626,11 +1634,18 @@ private slots:
         QCOMPARE(upper->mapToScene(QPointF()), upperPosition);
         window->setProperty("currentPage", "dictionary");
         QTRY_VERIFY(moon->isVisible() && !books->isVisible());
-        for (const auto *name : {"shelfClock", "shelfTrophy", "shelfVase", "shelfPumpkin"}) {
+        for (const auto *name : {"shelfClock", "shelfTrophy", "shelfVase", "shelfPumpkin", "shelfStack", "shelfFigure", "shelfCharm"}) {
             auto *art = root->findChild<QQuickItem *>(name);
             QVERIFY(art && art->isVisible());
             QTRY_COMPARE(art->property("status").toInt(), 1);
         }
+        auto *charm = root->findChild<QQuickItem *>("shelfCharm");
+        QCOMPARE(charm->y(), upper->y() + 11);
+        const auto originalCharm = charm->property("source").toUrl();
+        theme.setAccentOverride("#6198ae");
+        QTRY_VERIFY(charm->property("source").toUrl() != originalCharm);
+        const auto svg = QByteArray::fromBase64(charm->property("source").toUrl().toEncoded().split(',').last());
+        QVERIFY(svg.contains("#6198ae") && svg.contains("#AD889F"));
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
         QVERIFY(!shelf->isVisible());
