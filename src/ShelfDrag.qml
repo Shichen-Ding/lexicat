@@ -75,6 +75,16 @@ Item {
         Accessible.ignored: true
     }
 
+    // Observe outside presses passively so the clicked control still receives them.
+    TapHandler {
+        parent: placementLayer.Window.window?.contentItem ?? null
+        enabled: handle.fan && handle.activeFocus
+        onPressedChanged: {
+            if (pressed && !handle.contains(handle.mapFromItem(parent, point.position)))
+                handle.focus = false
+        }
+    }
+
     MouseArea {
         id: handle
         readonly property bool fan: placementLayer.decoration.kind === "fan"
@@ -87,6 +97,7 @@ Item {
         function togglePower() {
             if (fan) backend.setDecoration("fanPower", backend.decorations.fanPower ? 0 : 1)
         }
+        Keys.onEscapePressed: focus = false
         Keys.onLeftPressed: backend.setDecoration("fanRight", 0)
         Keys.onRightPressed: backend.setDecoration("fanRight", 1)
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) togglePower() }

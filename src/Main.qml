@@ -95,6 +95,15 @@ ApplicationWindow {
         && (backend.decorations.shelfFan || notebook.previewDecorations)
     readonly property bool fanMotion: fanRunning && navigationRail.motionEnabled && visible
         && visibility !== Window.Minimized
+    // Keep one phase for the scene, drag preview and store, including across loader changes.
+    property real pinwheelAngle: 0
+    NumberAnimation on pinwheelAngle {
+        from: 0
+        to: 360
+        duration: 2200
+        loops: Animation.Infinite
+        paused: !win.fanMotion || !(shelfPinwheel.visible || win.currentPage === "store")
+    }
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
     readonly property bool rememberSentenceFallback: !!sentenceFallback && hasSentenceContext
         && backend.status === "missing"

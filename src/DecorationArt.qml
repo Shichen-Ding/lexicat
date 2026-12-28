@@ -69,11 +69,7 @@ Image {
             source: "qrc:/icons/shelf-pinwheel-rotor.svg"
             sourceSize: Qt.size(150, 144)
             transformOrigin: Item.Center
-            RotationAnimation on rotation {
-                running: art.spinning
-                from: 0; to: 360; duration: 2200
-                loops: Animation.Infinite
-            }
+            rotation: Window.window?.pinwheelAngle ?? 0
             Accessible.ignored: true
         }
     }

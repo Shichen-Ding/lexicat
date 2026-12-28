@@ -1791,13 +1791,28 @@ private slots:
         QVERIFY(backend.decorations().value("fanRight").toBool());
         QTest::keyClick(window, Qt::Key_Left);
         QVERIFY(!backend.decorations().value("fanRight").toBool());
+        auto *fanHandle = window->activeFocusItem();
+        QVERIFY(fanHandle);
+        QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(410, 80));
+        QVERIFY(!fanHandle->hasActiveFocus());
+        QVERIFY(backend.decorations().value("fanPower").toBool());
         backend.setAnimationsEnabled(true);
-        if (window->property("fanMotion").toBool()) {
-            QTRY_VERIFY(blades->rotation() > 0 && rotor->rotation() > 0);
-        }
+        const bool motion = window->property("fanMotion").toBool();
+        if (motion)
+            QTRY_VERIFY(blades->rotation() > 0 && rotor->rotation() > 35);
         QTest::mouseClick(window, Qt::LeftButton, {}, center);
         QTRY_VERIFY(!backend.decorations().value("fanPower").toBool());
         QVERIFY(!pinwheel->property("spinning").toBool());
+        QVERIFY(fanHandle->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(!fanHandle->hasActiveFocus());
+        const auto stopped = rotor->rotation();
+        QTest::qWait(80);
+        QCOMPARE(rotor->rotation(), stopped);
+        QTest::mouseClick(window, Qt::LeftButton, {}, center);
+        QCOMPARE(rotor->rotation(), stopped);
+        if (motion)
+            QTRY_VERIFY(rotor->rotation() > stopped);
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
         QVERIFY(!shelf->isVisible());
