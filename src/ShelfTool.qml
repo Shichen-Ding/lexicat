@@ -37,7 +37,7 @@ Popup {
             Accessible.name: (row.second ? "2 · " : "1 · ") + (row.horizontal ? qsTr("Shelf horizontal position")
                                             : qsTr("Shelf vertical position"))
             from: 0
-            to: 100
+            to: row.horizontal ? 120 : 100
             stepSize: 1
             value: row.horizontal ? row.position.x : row.position.y
             onMoved: {

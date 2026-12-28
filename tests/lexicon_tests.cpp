@@ -1427,6 +1427,23 @@ private slots:
         QCOMPARE(backend.bookSlot(), 0);
         auto *upperX = tool->findChild<QQuickItem *>("secondShelfPositionX");
         QVERIFY(upperX);
+        for (const auto *name : {"shelfPositionX", "secondShelfPositionX"}) {
+            auto *axis = tool->findChild<QQuickItem *>(name);
+            QVERIFY(axis);
+            QCOMPARE(axis->property("to").toInt(), 120);
+            axis->setProperty("value", 120);
+            QVERIFY(QMetaObject::invokeMethod(axis, "moved"));
+        }
+        QCOMPARE(Backend(dir.path()).secondShelfPosition(), QPoint(120, 55));
+        QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(120, 82));
+        QCOMPARE(upper->x(), shelf->x());
+        QVERIFY(shelf->x() + shelf->width() > shelf->parentItem()->width());
+        for (int width : {360, 1920, 820}) {
+            window->resize(width, 680);
+            QTRY_COMPARE(window->contentItem()->width(), qreal(width));
+            QTRY_VERIFY(shelf->mapToScene(QPointF(shelf->width(), 0)).x() <= width);
+        }
+        backend.setShelfPosition(QPoint(100, 82));
         upperX->setProperty("value", 18);
         QVERIFY(QMetaObject::invokeMethod(upperX, "moved"));
         QCOMPARE(Backend(dir.path()).secondShelfPosition(), QPoint(18, 55));

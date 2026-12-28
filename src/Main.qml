@@ -944,6 +944,7 @@ ApplicationWindow {
         }
         Item {
             id: shelfScene
+            readonly property real rightSpace: Math.max(0, parent.width - x - width)
             visible: win.recentPage
             z: shelfTool.visible ? 3 : 0
             anchors.left: navigationRail.right

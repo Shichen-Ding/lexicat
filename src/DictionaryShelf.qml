@@ -8,7 +8,10 @@ Item {
     readonly property real travel: Math.max(0, parent.height - height)
     readonly property real inset: second ? 0 : Math.min(travel, width * 49.2 / 290)
     height: width * 14 / 290
-    x: (parent.width - width) * position.x / 100
+    // Keep 0–100 unchanged. Spread the extra travel over the space to the window edge.
+    readonly property real horizontalTravel: parent.width - width
+    x: position.x <= 100 ? horizontalTravel * position.x / 100
+        : horizontalTravel + Math.min(horizontalTravel / 5, parent.rightSpace) * (position.x - 100) / 20
     y: inset + (travel - inset) * position.y / 100
 
     // The painted board starts at (10, 2) in the 290 × 14 SVG.

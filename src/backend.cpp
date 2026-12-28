@@ -4515,14 +4515,14 @@ void Backend::reloadAppearanceSettings()
         emit bookOpacityChanged();
     }
     auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(100, 82)).toPoint();
-    shelf.setX(qBound(0, shelf.x(), 100));
+    shelf.setX(qBound(0, shelf.x(), 120));
     shelf.setY(qBound(0, shelf.y(), 100));
     if (shelf != m_shelfPosition) {
         m_shelfPosition = shelf;
         emit shelfPositionChanged();
     }
     shelf = m_appearanceSettings.value("secondShelfPosition", QPoint(100, 55)).toPoint();
-    shelf.setX(qBound(0, shelf.x(), 100));
+    shelf.setX(qBound(0, shelf.x(), 120));
     shelf.setY(qBound(0, shelf.y(), 100));
     if (shelf != m_secondShelfPosition) {
         m_secondShelfPosition = shelf;
@@ -4579,7 +4579,7 @@ void Backend::setBookOpacity(int percent)
 
 void Backend::setShelfPosition(QPoint position)
 {
-    if (position == m_shelfPosition || position.x() < 0 || position.x() > 100
+    if (position == m_shelfPosition || position.x() < 0 || position.x() > 120
         || position.y() < 0 || position.y() > 100)
         return;
     m_appearanceSettings.setValue("shelfPosition", position);
@@ -4588,7 +4588,7 @@ void Backend::setShelfPosition(QPoint position)
 
 void Backend::setSecondShelfPosition(QPoint position)
 {
-    if (position == m_secondShelfPosition || position.x() < 0 || position.x() > 100
+    if (position == m_secondShelfPosition || position.x() < 0 || position.x() > 120
         || position.y() < 0 || position.y() > 100)
         return;
     m_appearanceSettings.setValue("secondShelfPosition", position);
