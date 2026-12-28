@@ -1486,6 +1486,21 @@ private slots:
         QTRY_VERIFY(books->isVisible());
         QCOMPARE(books->width(), 66.0);
         QCOMPARE(books->opacity(), 0.45);
+        QCOMPARE(backend.bookSlot(), 0);
+        auto *row = store->findChild<QQuickItem *>("bookSlots2");
+        QVERIFY(row);
+        for (int i = 0; i < backend.shelfSlots(); ++i) {
+            QQuickItem *button = nullptr;
+            for (auto *item : row->childItems())
+                if (item->objectName() == QString("bookSlot%1").arg(backend.shelfSlots() + i))
+                    button = item;
+            QVERIFY(button && QMetaObject::invokeMethod(button, "click"));
+            QCOMPARE(backend.bookSlot(), 4 + i);
+            QCOMPARE(books->x() + books->width() / 2, upper->x() + 10 + (i + 0.5) * 67.5);
+            QCOMPARE(books->y() + books->height(), upper->y() + 2);
+        }
+        backend.setBookSlot(8);
+        QCOMPARE(backend.bookSlot(), 7);
         const auto baseline = books->y() + books->height();
         auto *opacity = store->findChild<QQuickItem *>("bookOpacity");
         auto *size = store->findChild<QQuickItem *>("bookSize");
@@ -1503,6 +1518,8 @@ private slots:
         QCOMPARE(board->opacity(), 0.28);
         Backend savedAppearance(dir.path());
         QVERIFY(savedAppearance.shelfBooks());
+        QCOMPARE(savedAppearance.bookSlot(), 7);
+        QCOMPARE(books->x() + books->width(), upper->x() + 280);
         QCOMPARE(savedAppearance.bookSize(), 150);
         QCOMPARE(savedAppearance.bookOpacity(), 42);
         QVERIFY(QMetaObject::invokeMethod(bookSwitch, "click"));

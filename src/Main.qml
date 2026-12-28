@@ -951,10 +951,11 @@ ApplicationWindow {
             }
             ShelfBooks {
                 objectName: "shelfBooks"
-                shelf: primaryShelf
+                shelf: backend.bookSlot < backend.shelfSlots ? primaryShelf : upperShelf
                 visible: notebook.previewDecorations || backend.shelfBooks
             }
             DictionaryShelf {
+                id: upperShelf
                 second: true
                 objectName: "secondDictionaryShelf"
                 width: primaryShelf.width

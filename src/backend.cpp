@@ -4498,6 +4498,12 @@ void Backend::reloadAppearanceSettings()
         m_shelfBooks = books;
         emit shelfBooksChanged();
     }
+    const int slot = m_appearanceSettings.value("bookSlot", 0).toInt();
+    const int bookSlot = slot >= 0 && slot < 2 * shelfSlots() ? slot : 0;
+    if (bookSlot != m_bookSlot) {
+        m_bookSlot = bookSlot;
+        emit bookSlotChanged();
+    }
     const int bookSize = qBound(25, m_appearanceSettings.value("bookSize", 60).toInt(), 150);
     if (bookSize != m_bookSize) {
         m_bookSize = bookSize;
@@ -4544,6 +4550,14 @@ void Backend::setShelfBooks(bool visible)
     if (!m_booksUnlocked || visible == m_shelfBooks)
         return;
     m_appearanceSettings.setValue("shelfBooks", visible);
+    reloadAppearanceSettings();
+}
+
+void Backend::setBookSlot(int slot)
+{
+    if (slot < 0 || slot >= 2 * shelfSlots() || slot == m_bookSlot)
+        return;
+    m_appearanceSettings.setValue("bookSlot", slot);
     reloadAppearanceSettings();
 }
 
