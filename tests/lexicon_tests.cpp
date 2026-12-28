@@ -1,3 +1,4 @@
+#include <cmath>
 #include <QCryptographicHash>
 #include <QStandardPaths>
 #include <QDir>
@@ -1889,6 +1890,14 @@ private slots:
         QVERIFY(fanHandle->hasActiveFocus());
         QTest::keyClick(window, Qt::Key_Escape);
         QVERIFY(!fanHandle->hasActiveFocus());
+        const auto clickArt = [window](QQuickItem *art) {
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                art->mapToScene(QPointF(art->width()/2, art->height()/2)).toPoint());
+        };
+        const auto beforeSpin = rotor->rotation();
+        clickArt(pinwheel);
+        if (motion)
+            QTRY_COMPARE(rotor->rotation(), std::fmod(beforeSpin + 150, 360.0));
         const auto stopped = rotor->rotation();
         QTest::qWait(80);
         QCOMPARE(rotor->rotation(), stopped);
@@ -1897,6 +1906,10 @@ private slots:
         QVERIFY(rotor->rotation() >= stopped && rotor->rotation() - stopped < 20);
         if (motion)
             QTRY_VERIFY(rotor->rotation() > stopped);
+        const auto offset = window->property("manualAngle").toReal();
+        clickArt(pinwheel);
+        QTest::qWait(80);
+        QCOMPARE(window->property("manualAngle").toReal(), offset);
         QTest::mouseDClick(window, Qt::LeftButton, {}, center);
         QTRY_VERIFY(!fanHandle->hasActiveFocus());
         QTest::mouseClick(window, Qt::LeftButton, {}, center);
@@ -1904,14 +1917,24 @@ private slots:
         QTest::mouseDClick(window, Qt::LeftButton, {}, QPoint(410, 80));
         QVERIFY(!fanHandle->hasActiveFocus());
 
+        if (motion) {
+            backend.setDecoration("fanPower", 0);
+            clickArt(pinwheel);
+            QTRY_VERIFY(window->property("manualAngle").toReal() > offset);
+            const auto partial = window->property("manualAngle").toReal();
+            QVERIFY(partial < offset + 150);
+            const auto angle = rotor->rotation();
+            backend.setDecoration("fanPower", 1);
+            QCOMPARE(rotor->rotation(), angle);
+            QTRY_VERIFY(rotor->rotation() != angle);
+            QCOMPARE(window->property("manualAngle").toReal(), partial);
+            backend.setDecoration("fanPower", 0);
+        }
+
         auto *pumpkin = root->findChild<QQuickItem *>("shelfPumpkin");
         auto *vase = root->findChild<QQuickItem *>("shelfVase");
         auto *pivot = vase->findChild<QObject *>("leafPivot");
         QVERIFY(pivot);
-        const auto clickArt = [window](QQuickItem *art) {
-            QTest::mouseClick(window, Qt::LeftButton, {},
-                art->mapToScene(QPointF(art->width()/2, art->height()/2)).toPoint());
-        };
         const auto vasePosition = vase->position();
         clickArt(vase);
         if (motion) {

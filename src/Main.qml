@@ -96,8 +96,10 @@ ApplicationWindow {
     readonly property bool fanMotion: fanRunning && navigationRail.motionEnabled && visible
         && visibility !== Window.Minimized
     // Keep one phase for the scene, drag preview and store, including across loader changes.
-    property real pinwheelAngle: 0
-    NumberAnimation on pinwheelAngle {
+    readonly property real pinwheelAngle: (fanAngle + manualAngle) % 360
+    property real fanAngle: 0
+    property real manualAngle: 0
+    NumberAnimation on fanAngle {
         from: 0
         to: 360
         duration: 2200
@@ -1065,7 +1067,25 @@ ApplicationWindow {
         SceneDrag { id: stackPlacement; decoration: shelfStack }
         SceneDrag { id: figurePlacement; decoration: shelfFigure }
         SceneDrag { id: charmPlacement; decoration: shelfCharm }
-        SceneDrag { id: pinwheelPlacement; decoration: shelfPinwheel }
+        SceneDrag {
+            id: pinwheelPlacement
+            decoration: shelfPinwheel
+            canSpin: motionEnabled && !backend.decorations.fanPower
+            onCanSpinChanged: if (!canSpin) flick.stop()
+            onSpinRequested: {
+                if (!canSpin) return
+                flick.stop()
+                flick.to = win.manualAngle + 150
+                flick.start()
+            }
+            NumberAnimation {
+                id: flick
+                target: win
+                property: "manualAngle"
+                duration: 700
+                easing.type: Easing.OutCubic
+            }
+        }
         SceneDrag { id: fanPlacement; decoration: shelfFan }
         SceneDrag {
             id: chestPlacement

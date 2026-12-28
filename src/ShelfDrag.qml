@@ -9,6 +9,8 @@ Item {
     required property ShelfDecoration chest
     signal storeRequested()
     signal openRequested()
+    property bool canSpin: false
+    signal spinRequested()
     readonly property bool canStore: dragging && decoration !== chest && chest.visible
         && chest.opacity > 0 && chest.width > 0
     // Test against the open silhouette, independent of the animated lid.
@@ -109,16 +111,17 @@ Item {
         readonly property bool isChest: placementLayer.decoration === placementLayer.chest
         readonly property bool pumpkin: placementLayer.decoration.kind === "pumpkin"
         readonly property bool vase: placementLayer.decoration.kind === "vase"
-        readonly property bool interactive: fan || isChest || pumpkin || (vase && placementLayer.motionEnabled)
+        readonly property bool interactive: placementLayer.canSpin || fan || isChest || pumpkin || (vase && placementLayer.motionEnabled)
         activeFocusOnTab: interactive
         Accessible.ignored: !interactive
         Accessible.role: fan || pumpkin ? Accessible.CheckBox : Accessible.Button
-        Accessible.name: isChest ? qsTr("Chest") : pumpkin ? qsTr("Carved pumpkin")
+        Accessible.name: placementLayer.canSpin ? qsTr("Pinwheel") : isChest ? qsTr("Chest") : pumpkin ? qsTr("Carved pumpkin")
             : vase ? qsTr("Eucalyptus vase") : qsTr("Fan power")
         Accessible.checked: pumpkin ? backend.decorations.pumpkinLit : fan && backend.decorations.fanPower
         Accessible.onPressAction: activate()
         function activate() {
-            if (isChest) placementLayer.openRequested()
+            if (placementLayer.canSpin) placementLayer.spinRequested()
+            else if (isChest) placementLayer.openRequested()
             else if (vase && placementLayer.motionEnabled) placementLayer.decoration.wiggleLeaves(true)
             else if (pumpkin) backend.setDecoration("pumpkinLit", backend.decorations.pumpkinLit ? 0 : 1)
             else if (fan) backend.setDecoration("fanPower", backend.decorations.fanPower ? 0 : 1)
