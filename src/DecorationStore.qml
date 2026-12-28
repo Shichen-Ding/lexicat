@@ -125,6 +125,7 @@ ColumnLayout {
             case "book": return qsTr("Record %1 sentences.").arg(backend.booksGoal)
             case "moon": return qsTr("Open Lexicat late at night.")
             case "trophy": return qsTr("Earn your first Gold word.")
+            case "vase": return qsTr("Open Lexicat when the flowers bloom.")
             case "fan": return qsTr("Open Lexicat during the hot season.")
             case "figure": return earned ? qsTr("Search for “lexicat” in Dictionary.") : "???"
             default: return qsTr("Save your first word in Wordbook.")

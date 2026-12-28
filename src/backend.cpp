@@ -4465,7 +4465,7 @@ static QString decorationMilestone(const QString &kind)
 {
     if (kind == "chest") return {}; // Always available.
     if (kind == "book") return "booksSentenceGoalMet";
-    if (kind == "moon" || kind == "fan" || kind == "figure" || kind == "trophy")
+    if (kind == "moon" || kind == "fan" || kind == "vase" || kind == "figure" || kind == "trophy")
         return kind + "Unlocked";
     return "booksUnlocked"; // Legacy first-word milestone.
 }
@@ -4501,7 +4501,9 @@ void Backend::recordLaunch(const QDateTime &localTime)
     if (localTime.time().hour() >= 22)
         milestones.append("moonUnlocked");
     const auto month = localTime.date().month();
-    if (month >= 6 && month <= 8)
+    if (month >= 3 && month <= 5)
+        milestones.append("vaseUnlocked");
+    else if (month >= 6 && month <= 8)
         milestones.append("fanUnlocked");
     grantDecorations(milestones);
 }

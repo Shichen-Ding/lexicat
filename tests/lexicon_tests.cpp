@@ -1239,7 +1239,7 @@ private slots:
         QTemporaryDir dir;
         {
             Backend backend(dir.path());
-            backend.recordLaunch(QDateTime(QDate(2026, 5, 31), QTime(21, 59)));
+            backend.recordLaunch(QDateTime(QDate(2026, 2, 28), QTime(21, 59)));
             backend.recordLaunch(QDateTime(QDate(2026, 9, 1), QTime(0, 0)));
             QCOMPARE(backend.unlockedDecorations(), QStringList{"shelfChest"});
             QVERIFY(backend.decorations().value("shelfChest").toBool());
@@ -1258,6 +1258,12 @@ private slots:
             QVERIFY(backend.saveSentence("elm", "noun", "Tree", "An elm."));
             QVERIFY(!backend.unlockedDecorations().contains("shelfTrophy"));
             QVERIFY(!backend.unlockedDecorations().contains("shelfFigure"));
+            QVERIFY(!backend.unlockedDecorations().contains("shelfVase"));
+            backend.recordLaunch(QDateTime(QDate(2026, 3, 1), QTime(0, 0)));
+            QVERIFY(backend.newDecorations().contains("vase"));
+            backend.acknowledgeDecoration("vase");
+            backend.recordLaunch(QDateTime(QDate(2026, 4, 15), QTime(12, 0)));
+            QVERIFY(!backend.newDecorations().contains("vase"));
             QVERIFY(backend.saveSentence("bank", "verb", "Turn", "Bank left."));
             QVERIFY(backend.newDecorations().contains("trophy"));
             QVERIFY(backend.deleteNotebookWord("bank"));
@@ -1267,6 +1273,7 @@ private slots:
         QVERIFY(reopened.unlockedDecorations().contains("shelfTrophy"));
         QVERIFY(reopened.unlockedDecorations().contains("shelfMoon"));
         QVERIFY(reopened.unlockedDecorations().contains("shelfFan"));
+        QVERIFY(reopened.unlockedDecorations().contains("shelfVase"));
     }
 
     void booksMilestoneSurvivesMigrationAndRemoval()
@@ -1760,6 +1767,11 @@ private slots:
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
         QVERIFY(backend.collectionUnlocked());
         QVERIFY(!backend.booksUnlocked());
+        QCOMPARE(backend.newDecorations().size(), 8);
+        auto *vaseHint = store->findChild<QQuickItem *>("vaseDescription");
+        QVERIFY(vaseHint);
+        QCOMPARE(vaseHint->property("text").toString(), QString("Open Lexicat when the flowers bloom."));
+        backend.recordLaunch(QDateTime(QDate(2026, 5, 31), QTime(21, 59)));
         QCOMPARE(backend.newDecorations().size(), 9);
         QVERIFY(!backend.newDecorations().contains("chest"));
         QVERIFY(!backend.newDecorations().contains("book"));
