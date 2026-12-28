@@ -6,8 +6,8 @@ Image {
     readonly property bool powered: visible && !!Window.window?.fanRunning
     required property string kind
     readonly property bool hanging: !backend.canStandOnFloor(kind)
-    readonly property int designWidth: ({book: 110, moon: 96, trophy: 80, clock: 100, vase: 60, pumpkin: 110, stack: 124, figure: 110, charm: 80, pinwheel: 100, fan: 110, chest: 130})[kind]
-    readonly property int designHeight: ({book: 82, moon: 80, trophy: 100, clock: 102, vase: 131, pumpkin: 100, stack: 100, figure: 121, charm: 196, pinwheel: 133, fan: 126, chest: 100})[kind]
+    readonly property int designWidth: ({book: 110, moon: 96, trophy: 80, clock: 100, vase: 60, pumpkin: 110, snowman: 100, stack: 124, figure: 110, charm: 80, pinwheel: 100, fan: 110, chest: 130})[kind]
+    readonly property int designHeight: ({book: 82, moon: 80, trophy: 100, clock: 102, vase: 131, pumpkin: 100, snowman: 110, stack: 100, figure: 121, charm: 196, pinwheel: 133, fan: 126, chest: 100})[kind]
     readonly property int percent: backend.decorations[kind + "Size"]
     readonly property int alphaPercent: backend.decorations[kind + "Opacity"]
     readonly property int clockColor: backend.decorations.clockColor

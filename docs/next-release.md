@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window. The sidebar has one fewer button.
-- **Collection** Look for seasonal decorations throughout the year. Locked items show a silhouette and a centered clue. Unlock a decoration to reveal its name and story alongside the original clue. Click artwork to adjust its appearance. The chest is ready in Dictionary. Click it to place decorations and drag them back to put them away.
+- **Collection** Look for seasonal decorations, including a new snowman. Locked items show a silhouette and a centered clue. Unlock a decoration to reveal its name and story alongside the original clue. Click artwork to adjust its appearance. The chest is ready in Dictionary. Click it to place decorations and drag them back to put them away.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

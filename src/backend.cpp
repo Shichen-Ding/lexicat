@@ -4465,7 +4465,8 @@ static QString decorationMilestone(const QString &kind)
 {
     if (kind == "chest") return {}; // Always available.
     if (kind == "book") return "booksSentenceGoalMet";
-    if (kind == "moon" || kind == "fan" || kind == "vase" || kind == "figure" || kind == "trophy")
+    if (kind == "moon" || kind == "fan" || kind == "vase"
+        || kind == "snowman" || kind == "figure" || kind == "trophy")
         return kind + "Unlocked";
     return "booksUnlocked"; // Legacy first-word milestone.
 }
@@ -4505,6 +4506,8 @@ void Backend::recordLaunch(const QDateTime &localTime)
         milestones.append("vaseUnlocked");
     else if (month >= 6 && month <= 8)
         milestones.append("fanUnlocked");
+    else if (month == 12 || month == 1 || month == 2)
+        milestones.append("snowmanUnlocked");
     grantDecorations(milestones);
 }
 
@@ -4625,6 +4628,7 @@ void Backend::reloadAppearanceSettings()
     load("pinwheel", "shelfPinwheel", 2, 50);
     load("fan", "shelfFan", 9, 70);
     load("chest", "shelfChest", 11, 50);
+    load("snowman", "shelfSnowman", 8);
     decorations["showShelf1"] = m_appearanceSettings.value("showShelf1", true).toBool();
     decorations["showShelf2"] = m_appearanceSettings.value("showShelf2", true).toBool();
     decorations["pumpkinLit"] = m_appearanceSettings.value("pumpkinLit", false).toBool();

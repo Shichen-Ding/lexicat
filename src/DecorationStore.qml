@@ -127,6 +127,7 @@ ColumnLayout {
             case "trophy": return qsTr("Earn your first Gold word.")
             case "vase": return qsTr("Open Lexicat when the flowers bloom.")
             case "fan": return qsTr("Open Lexicat during the hot season.")
+            case "snowman": return qsTr("Open Lexicat during the cold season.")
             case "figure": return earned ? qsTr("Search for “lexicat” in Dictionary.") : "???"
             default: return qsTr("Save your first word in Wordbook.")
             }
@@ -295,6 +296,7 @@ ColumnLayout {
         DecorationCard { kind: "clock"; suffix: "Clock"; label: qsTr("Alarm clock"); story: qsTr("Its bells have been silent ever since Lexicat learned to nap.") }
         DecorationCard { kind: "vase"; suffix: "Vase"; label: qsTr("Eucalyptus vase"); story: qsTr("A sprig of eucalyptus in a clay vase. Tap it to rustle the leaves.") }
         DecorationCard { kind: "pumpkin"; suffix: "Pumpkin"; label: qsTr("Carved pumpkin"); story: qsTr("A crooked grin for dark evenings. Tap to light it up.") }
+        DecorationCard { kind: "snowman"; suffix: "Snowman"; label: qsTr("Snowman"); story: qsTr("Lexicat knitted the scarf. The hat was a gift from someone up north.") }
         DecorationCard { kind: "stack"; suffix: "Stack"; label: qsTr("Book stack"); story: qsTr("A pile of books to read someday. The bottom one has been waiting for years.") }
         DecorationCard { kind: "figure"; suffix: "Figure"; label: qsTr("Lexicat figure"); story: qsTr("A tiny guardian for your shelves. Takes payment in sunbeams.") }
         DecorationCard { kind: "charm"; suffix: "Charm"; label: qsTr("Teru Teru"); story: qsTr("A wish for clear skies, tied with a ribbon. Tap to set it swinging.") }
