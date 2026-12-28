@@ -14,7 +14,7 @@ Column {
 
     PageHeading {
         width: parent.width
-        page: "dashboard"
+        page: "calendar"
         title: qsTr("Dashboard")
     }
 
@@ -85,5 +85,11 @@ Column {
         color: win.textSecondary
         font.pixelSize: dashboard.labelSize - 1
         wrapMode: Text.Wrap
+    }
+
+    ActivityCalendar {
+        objectName: "dashboardCalendar"
+        width: parent.width
+        section: true
     }
 }

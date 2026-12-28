@@ -698,8 +698,8 @@ ApplicationWindow {
                         height: railItems.pitch - railItems.gap
                         readonly property bool hasNewPractice: modelData.page === "practice"
                             && practiceStatus.notify
-                        readonly property bool calendar: modelData.page === "calendar"
-                        readonly property bool notify: hasNewPractice || (calendar && backend.calendarNotice)
+                        readonly property bool isDashboard: modelData.page === "dashboard"
+                        readonly property bool notify: hasNewPractice || (isDashboard && backend.calendarNotice)
                         property real lift: 0
                         // Opposite padding offsets move only the icon, keeping its hit area fixed.
                         topPadding: 6 - lift
@@ -738,18 +738,18 @@ ApplicationWindow {
                             selectionInk: Qt.alpha(win.accentColor, 0.16)
                             radius: Math.max(11, Math.min(14, theme.radius))
                         }
-                        readonly property bool showLock: calendar && (win.previewPage === "calendar" || !backend.calendarUnlocked || backend.calendarNotice)
-                        icon.source: "qrc:/icons/" + (showLock ? "lock" : modelData.page)
+                        readonly property bool showLock: isDashboard && (win.previewPage === "dashboard" || !backend.calendarUnlocked || backend.calendarNotice)
+                        icon.source: "qrc:/icons/" + (showLock ? "lock" : isDashboard ? "calendar" : modelData.page)
                             + (selected ? "-filled.svg" : ".svg")
-                        icon.color: selected || (moving && !calendar) ? win.accentColor : idleColor
+                        icon.color: selected || (moving && !isDashboard) ? win.accentColor : idleColor
                         Behavior on icon.color {
                             enabled: navigationRail.motionEnabled
                             ColorAnimation { duration: 165; easing.type: Easing.OutCubic }
                         }
                         icon.width: win.navigationIconSize
                         icon.height: win.navigationIconSize
-                        Accessible.name: calendar && !backend.calendarUnlocked ? qsTr("Activity Calendar locked")
-                            : calendar && backend.calendarNotice ? qsTr("Activity Calendar unlocked")
+                        Accessible.name: isDashboard && !backend.calendarUnlocked ? qsTr("Dashboard locked")
+                            : isDashboard && backend.calendarNotice ? qsTr("Dashboard unlocked")
                             : hasNewPractice ? qsTr("%1, new exercises").arg(modelData.label) : modelData.label
                         Accessible.selected: selected
                         Keys.onEscapePressed: navigationRail.cancel()
@@ -1497,7 +1497,7 @@ ApplicationWindow {
                 id: pageHeader
                 readonly property bool practiceMenu: win.currentPage === "practice"
                     && (win.previewPage === "practice" || !exercises.item?.section)
-                visible: practiceMenu || win.previewPage === "calendar"
+                visible: practiceMenu || win.previewPage === "dashboard"
                 Layout.topMargin: practiceMenu ? win.pageGap : 0
                 Layout.preferredWidth: Math.min(win.pageWidth, scroll.availableWidth - 2 * win.pageMargin)
                 Layout.fillWidth: false
@@ -1506,7 +1506,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     id: pageTitle
                     page: win.currentPage
-                    title: pageHeader.practiceMenu ? qsTr("Practice") : qsTr("Calendar preview")
+                    title: pageHeader.practiceMenu ? qsTr("Practice") : qsTr("Dashboard preview")
                 }
                 Button {
                     id: exitPreview
@@ -1665,10 +1665,9 @@ ApplicationWindow {
                     height: win.usesPanelScrolling ? scroll.availableHeight
                         : (win.currentPage === "notepad" ? writingNotebook.height
                            : win.currentPage === "practice" ? exercises.height
-                           : win.currentPage === "calendar" ? activityCalendar.height + activityCalendar.y - 8
+                           : win.currentPage === "dashboard" ? dashboard.height + dashboard.y - 8
                            : win.currentPage === "wordmap" ? wordMap.height
                            : win.currentPage === "store" ? store.height
-                           : win.currentPage === "dashboard" ? dashboard.height
                            : win.sentenceMode ? (win.analyzingSentence ? 0 : analysisResults.height) : contentColumn.height)
                           + 8
 
@@ -1716,15 +1715,6 @@ ApplicationWindow {
                         y: 8
                         active: win.currentPage === "store"
                         sourceComponent: DecorationStore { preview: notebook.previewDecorations }
-                    }
-
-                    Loader {
-                        id: dashboard
-                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
-                        x: (page.width - width) / 2
-                        y: 8
-                        active: win.currentPage === "dashboard"
-                        sourceComponent: Dashboard { wordbook: notebook }
                     }
 
                     Loader {
@@ -1802,19 +1792,19 @@ ApplicationWindow {
                     }
 
                     Loader {
-                        id: activityCalendar
+                        id: dashboard
                         width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
-                        readonly property bool showCalendar: win.previewPage !== "calendar" && backend.calendarUnlocked && !backend.calendarNotice
-                        y: showCalendar ? 8 : Math.max(16, (scroll.availableHeight - height) / 2)
-                        visible: win.currentPage === "calendar"
+                        readonly property bool showDashboard: win.previewPage !== "dashboard" && backend.calendarUnlocked && !backend.calendarNotice
+                        y: showDashboard ? 8 : Math.max(16, (scroll.availableHeight - height) / 2)
+                        visible: win.currentPage === "dashboard"
                         active: visible
-                        sourceComponent: showCalendar ? calendarView : calendarLock
-                        Component { id: calendarView; ActivityCalendar {} }
+                        sourceComponent: showDashboard ? dashboardView : calendarLock
+                        Component { id: dashboardView; Dashboard { wordbook: notebook } }
                         Component {
                             id: calendarLock
                             CalendarLock {
-                                previewLocked: win.previewPage === "calendar"
+                                previewLocked: win.previewPage === "dashboard"
                                 motionEnabled: navigationRail.motionEnabled
                             }
                         }

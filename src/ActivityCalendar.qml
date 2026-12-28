@@ -4,6 +4,7 @@ import "Typography.js" as Typography
 
 Column {
     id: calendar
+    property bool section: false
     spacing: 14
 
     readonly property int weekCount: 53
@@ -70,7 +71,17 @@ Column {
         onTriggered: calendar.today = new Date()
     }
 
+    Label {
+        visible: calendar.section
+        width: parent.width
+        text: qsTr("Activity Calendar")
+        font.pixelSize: Typography.scaled(Typography.sectionLabelSize, backend.fontSizePercent, Window.window)
+        font.weight: Font.DemiBold
+        wrapMode: Text.Wrap
+    }
+
     PageHeading {
+        visible: !calendar.section
         width: parent.width
         page: "calendar"
         title: qsTr("Activity Calendar")

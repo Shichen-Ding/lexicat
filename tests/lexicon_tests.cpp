@@ -993,25 +993,25 @@ private slots:
                 ids << items.property(i).property("page").toString();
             return ids;
         };
-        QCOMPARE(pages().count("calendar"), 1);
-        QCOMPARE(pages().first(), QString("calendar"));
+        QCOMPARE(pages().count("dashboard"), 1);
+        QCOMPARE(pages().first(), QString("dashboard"));
         QVERIFY(!pages().contains("old"));
         QVERIFY(!pages().contains("wordbook"));
         QVERIFY(pages().contains("practice"));
         QVERIFY(QMetaObject::invokeMethod(model.data(), "move", Q_ARG(QVariant, 0), Q_ARG(QVariant, 1)));
-        QCOMPARE(pages().at(1), QString("calendar"));
+        QCOMPARE(pages().at(1), QString("dashboard"));
         const auto before = pages();
         for (const auto &id : before)
             QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, false)));
         QCOMPARE(pages().size(), 1);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
-        const QStringList defaults{"dictionary", "wordbook", "practice", "dashboard", "calendar", "store"};
+        const QStringList defaults{"dictionary", "wordbook", "practice", "dashboard", "store"};
         QCOMPARE(pages(), defaults);
         for (const QString &id : {QString("wordmap"), QString("notepad")}) {
             QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, true)));
             QVERIFY(pages().contains(id));
         }
-        QCOMPARE(pages().size(), 8);
+        QCOMPARE(pages().size(), 7);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
         QCOMPARE(pages(), defaults);
     }
@@ -2506,6 +2506,9 @@ private slots:
     void dashboardTracksWordbookAndFitsSmallWindows()
     {
         QTemporaryDir dir;
+        QSettings earned(dir.filePath("appearance.ini"), QSettings::IniFormat);
+        earned.setValue("calendarUnlocked", true);
+        earned.sync();
         Backend backend(dir.path());
         Theme theme(dir.path());
         Translator translator(dir.filePath("language"), dir.path());
@@ -2519,10 +2522,16 @@ private slots:
         QScopedPointer<QObject> root(component.create());
         QVERIFY2(root, qPrintable(component.errorString()));
         root->setProperty("currentPage", "dashboard");
+        QVERIFY(!root->findChild<QQuickItem *>("calendarButton"));
+        QVERIFY(root->findChild<QQuickItem *>("unlockCalendar"));
+        QVERIFY(!root->findChild<QQuickItem *>("dashboardPage"));
+        backend.acknowledgeCalendar();
         auto *page = root->findChild<QQuickItem *>("dashboardPage");
         QVERIFY(page);
         auto *cards = page->findChild<QQuickItem *>("dashboardCards");
         QVERIFY(cards);
+        auto *calendar = page->findChild<QQuickItem *>("dashboardCalendar");
+        QVERIFY(calendar);
         QCOMPARE(page->property("activeDays").toInt(), 0);
         for (int i = 0; i < 5; ++i)
             QVERIFY(backend.saveSentence("term", "noun", "A word", QString("Example %1.").arg(i)));
@@ -2538,6 +2547,11 @@ private slots:
         window->resize(340, 400);
         QTRY_VERIFY(cards->property("columns").toInt() <= 2);
         QTRY_VERIFY(cards->height() > 0);
+        QTRY_VERIFY(calendar->y() >= cards->y() + cards->height());
+        QCOMPARE(calendar->width(), page->width());
+        backend.replayCalendarUnlock();
+        QTRY_VERIFY(!root->findChild<QQuickItem *>("dashboardPage"));
+        QVERIFY(root->findChild<QQuickItem *>("unlockCalendar"));
     }
 
     void sidebarPreferencesSurviveRestartAndReset()

@@ -160,7 +160,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width, Math.max(190, implicitWidth))
         text: qsTr("Unlock")
-        Accessible.name: qsTr("Unlock Activity Calendar")
+        Accessible.name: qsTr("Unlock Dashboard")
         font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
         Material.foreground: Window.window.surfaceColor
         topInset: 0

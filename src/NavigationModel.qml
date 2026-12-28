@@ -9,11 +9,13 @@ QtObject {
         { page: "notepad", label: qsTr("Notepad"), experimental: true },
         { page: "practice", label: qsTr("Practice") },
         { page: "dashboard", label: qsTr("Dashboard") },
-        { page: "calendar", label: qsTr("Activity Calendar") },
         { page: "store", label: qsTr("Decoration store") }
     ]
     readonly property var ordered: {
         const saved = Array.from(backend.sidebarPreferences.order ?? [])
+        // Older layouts may have only the separate calendar in their saved order.
+        if (!saved.includes("dashboard") && saved.includes("calendar"))
+            saved[saved.indexOf("calendar")] = "dashboard"
         const pages = []
         for (const id of saved) {
             const entry = catalog.find(item => item.page === id)
@@ -26,6 +28,10 @@ QtObject {
         // An explicitly empty hidden list means the user enabled every page.
         const hidden = Array.from(backend.sidebarPreferences.hidden
             ?? catalog.filter(item => item.experimental).map(item => item.page))
+        // Keep the merged page available if either legacy entry was visible.
+        if (backend.sidebarPreferences.order?.includes("calendar") && !hidden.includes("calendar")
+                && hidden.includes("dashboard"))
+            hidden.splice(hidden.indexOf("dashboard"), 1)
         const pages = ordered.filter(item => !hidden.includes(item.page))
         return pages.length ? pages : ordered.filter(item => !item.experimental)
     }

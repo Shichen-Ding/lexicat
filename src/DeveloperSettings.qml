@@ -199,7 +199,7 @@ ColumnLayout {
     }
     Confirmation { action: replayWords }
 
-    Heading { text: qsTr("Activity Calendar") }
+    Heading { text: qsTr("Dashboard") }
     SettingsCard {
         contentItem: ColumnLayout {
             spacing: 0
@@ -231,7 +231,7 @@ ColumnLayout {
             SettingsAction {
                 glyph: "lock"
                 text: qsTr("Preview locked state")
-                onClicked: panel.previewRequested("calendar")
+                onClicked: panel.previewRequested("dashboard")
             }
             ReplayAction {
                 id: replayCalendar
@@ -239,7 +239,7 @@ ColumnLayout {
                 enabled: backend.calendarUnlocked
                 onClicked: {
                     backend.replayCalendarUnlock()
-                    confirm(qsTr("Open Activity Calendar to replay the unlock."))
+                    confirm(qsTr("Open Dashboard to replay the unlock."))
                 }
             }
         }
