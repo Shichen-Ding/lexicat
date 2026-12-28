@@ -4260,6 +4260,7 @@ bool Backend::rememberContextDefinition(const QString &word, const QString &defi
 void Backend::setSavedRecords(const QVariantList &records, const QVariantList &previous)
 {
     int sentenceTotal = 0;
+    bool hasGold = false;
     QList<NotebookRow> saved;
     QList<NotebookRow> notebook;
     QSet<QString> sources, archives;
@@ -4280,6 +4281,7 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
             saved.emplaceBack(entry);
         const auto senses = entry.value("senses").toList();
         QVariantList recorded;
+        int wordTotal = 0;
         for (const auto &sense : senses) {
             const auto fields = sense.toMap();
             const auto associations = fields.value("sentenceSources").toMap();
@@ -4291,10 +4293,12 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
             }
             const auto count = fields.value("sentences").toStringList().size();
             if (count) {
-                sentenceTotal += count;
+                wordTotal += count;
                 recorded.append(sense);
             }
         }
+        sentenceTotal += wordTotal;
+        hasGold |= wordTotal >= goldThreshold();
         if (recorded.size() == senses.size()) {
             notebook.append(saved.constLast());
         } else if (!recorded.isEmpty()) {
@@ -4349,24 +4353,14 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
         m_searchText = {};
         m_notebook = notebook;
         m_booksProgress = qMin(sentenceTotal, booksGoal());
-        if ((!m_collectionUnlocked && !m_notebook.isEmpty())
-                || (!m_booksUnlocked && m_booksProgress == booksGoal())) {
-            auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
-            // The legacy booksUnlocked key belongs to the first-word collection.
-            if (!m_appearanceSettings.value("booksUnlocked").toBool()) {
-                m_appearanceSettings.setValue("booksUnlocked", true);
-                for (auto it = m_decorations.cbegin(); it != m_decorations.cend(); ++it)
-                    if (it.key().endsWith("Slot") && it.key() != "bookSlot")
-                        fresh.append(it.key().chopped(4));
-            }
-            if (m_booksProgress == booksGoal() && !m_appearanceSettings.value("booksSentenceGoalMet").toBool()) {
-                m_appearanceSettings.setValue("booksSentenceGoalMet", true);
-                fresh.append("book");
-            }
-            fresh.removeDuplicates();
-            m_appearanceSettings.setValue("newDecorations", fresh);
-            reloadAppearanceSettings();
-        }
+        QStringList milestones;
+        if (!m_collectionUnlocked && !m_notebook.isEmpty())
+            milestones.append("booksUnlocked");
+        if (!m_booksUnlocked && m_booksProgress == booksGoal())
+            milestones.append("booksSentenceGoalMet");
+        if (hasGold && !m_unlockedDecorations.contains("shelfTrophy"))
+            milestones.append("trophyUnlocked");
+        grantDecorations(milestones);
         m_activityCounts.clear();
         if (!m_calendarUnlocked) checkCalendarStreak();
         emit notebookRowsChanged(changed, changed.isEmpty() || sentencesChanged);
@@ -4467,6 +4461,55 @@ void Backend::setInterfaceLanguage(const QString &code)
     reloadAppearanceSettings();
 }
 
+static QString decorationMilestone(const QString &kind)
+{
+    if (kind == "book") return "booksSentenceGoalMet";
+    if (kind == "moon" || kind == "fan" || kind == "figure" || kind == "trophy")
+        return kind + "Unlocked";
+    return "booksUnlocked"; // Legacy first-word milestone.
+}
+
+void Backend::grantDecorations(const QStringList &milestones)
+{
+    if (milestones.isEmpty())
+        return;
+    QStringList earned;
+    for (const auto &key : milestones) {
+        if (!m_appearanceSettings.value(key).toBool()) {
+            m_appearanceSettings.setValue(key, true);
+            earned.append(key);
+        }
+    }
+    if (earned.isEmpty())
+        return;
+    auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
+    for (auto it = m_decorations.cbegin(); it != m_decorations.cend(); ++it) {
+        if (!it.key().endsWith("Slot"))
+            continue;
+        const auto kind = it.key().chopped(4);
+        if (earned.contains(decorationMilestone(kind)) && !fresh.contains(kind))
+            fresh.append(kind);
+    }
+    m_appearanceSettings.setValue("newDecorations", fresh);
+    reloadAppearanceSettings();
+}
+
+void Backend::recordLaunch(const QDateTime &localTime)
+{
+    QStringList milestones;
+    if (localTime.time().hour() >= 22)
+        milestones.append("moonUnlocked");
+    const auto month = localTime.date().month();
+    if (month >= 6 && month <= 8)
+        milestones.append("fanUnlocked");
+    grantDecorations(milestones);
+}
+
+void Backend::recordMascotSearch()
+{
+    grantDecorations({"figureUnlocked"});
+}
+
 static bool hangingSlot(const QString &key)
 {
     return key == "moonSlot" || key == "charmSlot";
@@ -4532,16 +4575,19 @@ void Backend::reloadAppearanceSettings()
         m_booksUnlocked = books;
         emit booksUnlockedChanged();
     }
-    auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
-    if (!books) fresh.removeAll("book");
-    if (fresh != m_newDecorations) {
-        m_newDecorations = fresh;
-        emit newDecorationsChanged();
-    }
+    QStringList available;
+    QStringList fresh;
+    const auto pending = m_appearanceSettings.value("newDecorations").toStringList();
     QVariantMap decorations;
     QSet<int> topSlots, hangingSlots;
     const auto load = [&](const QString &prefix, const QString &toggle, int slot, int size = 60) {
-        decorations[toggle] = (prefix == "book" ? books : unlocked) && m_appearanceSettings.value(toggle).toBool();
+        const bool earned = m_appearanceSettings.value(decorationMilestone(prefix)).toBool();
+        if (earned) {
+            available.append(toggle);
+            if (pending.contains(prefix))
+                fresh.append(prefix);
+        }
+        decorations[toggle] = earned && m_appearanceSettings.value(toggle).toBool();
         const auto slotKey = prefix + "Slot";
         int saved = m_appearanceSettings.value(slotKey, slot).toInt();
         const int capacity = decorationSlotCount(prefix);
@@ -4580,7 +4626,12 @@ void Backend::reloadAppearanceSettings()
     decorations["fanPower"] = m_appearanceSettings.value("fanPower", false).toBool();
     decorations["fanRight"] = m_appearanceSettings.value("fanRight", false).toBool();
     decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
-    if (decorations != m_decorations) {
+    if (fresh != m_newDecorations) {
+        m_newDecorations = fresh;
+        emit newDecorationsChanged();
+    }
+    if (decorations != m_decorations || available != m_unlockedDecorations) {
+        m_unlockedDecorations = available;
         m_decorations = decorations;
         emit decorationsChanged();
     }
@@ -4687,9 +4738,8 @@ void Backend::acknowledgeDecoration(const QString &kind)
         return;
     auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
     fresh.removeAll(kind);
-    if (!m_booksUnlocked) fresh.removeAll("book");
     m_appearanceSettings.setValue("newDecorations", fresh);
-    m_newDecorations = fresh;
+    m_newDecorations.removeAll(kind);
     emit newDecorationsChanged();
 }
 
@@ -4702,7 +4752,7 @@ void Backend::setDecoration(const QString &key, int value)
     const bool toggle = key.startsWith("shelf");
     if (toggle || key == "fanPower" || key == "fanRight" || key == "pumpkinLit"
         || key == "showShelf1" || key == "showShelf2") {
-        if ((toggle && !(key == "shelfBooks" ? m_booksUnlocked : m_collectionUnlocked)) || (value != 0 && value != 1))
+        if ((toggle && !m_unlockedDecorations.contains(key)) || (value != 0 && value != 1))
             return;
         m_appearanceSettings.setValue(key, bool(value));
     } else if (key.endsWith("Slot")) {

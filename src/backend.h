@@ -15,6 +15,7 @@
 #include <QSettings>
 #include <QObject>
 #include <QStringList>
+#include <QDateTime>
 #include <QTimer>
 #include <QVariantList>
 #include <functional>
@@ -41,6 +42,8 @@ class Backend : public QObject {
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool spoilersRevealed READ spoilersRevealed NOTIFY spoilersRevealedChanged)
     Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
+    Q_PROPERTY(int goldThreshold READ goldThreshold CONSTANT)
+    Q_PROPERTY(QStringList unlockedDecorations READ unlockedDecorations NOTIFY decorationsChanged)
     Q_PROPERTY(QStringList newDecorations READ newDecorations NOTIFY newDecorationsChanged)
     Q_PROPERTY(bool collectionUnlocked READ collectionUnlocked NOTIFY collectionUnlockedChanged)
     Q_PROPERTY(int booksGoal READ booksGoal CONSTANT)
@@ -181,6 +184,10 @@ public:
     Q_INVOKABLE void revealSpoilers();
     QString interfaceLanguage() const { return m_interfaceLanguage; }
     void setInterfaceLanguage(const QString &code);
+    int goldThreshold() const { return 5; }
+    QStringList unlockedDecorations() const { return m_unlockedDecorations; }
+    void recordLaunch(const QDateTime &localTime);
+    Q_INVOKABLE void recordMascotSearch();
     QStringList newDecorations() const { return m_newDecorations; }
     Q_INVOKABLE void acknowledgeDecoration(const QString &kind);
     bool collectionUnlocked() const { return m_collectionUnlocked; }
@@ -518,6 +525,8 @@ private:
     int m_fontSizePercent = 100;
     bool m_spoilersRevealed = false;
     QString m_interfaceLanguage;
+    void grantDecorations(const QStringList &milestones);
+    QStringList m_unlockedDecorations;
     QStringList m_newDecorations;
     bool m_collectionUnlocked = false;
     int m_booksProgress = 0;

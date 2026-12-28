@@ -24,63 +24,9 @@ Column {
     readonly property bool matchUnlocked: recorded >= status.matchGoal
     spacing: 16
 
-    component ExerciseLock: Rectangle {
-        id: lock
-        required property int goal
-        required property int progress
-        required property string title
-        readonly property string instruction: qsTr("Record %1 distinct words").arg(goal)
-        required property string progressName
+    component ExerciseLock: MilestoneLock {
         width: parent.width
-        implicitHeight: details.implicitHeight + 26
-        radius: Window.window.searchRadius
-        color: Window.window.surfaceColor
-        Accessible.role: Accessible.StaticText
-        Accessible.name: qsTr("%1 locked. %2. %3").arg(title).arg(instruction).arg(count.text)
-
-        RowLayout {
-            id: details
-            anchors.fill: parent
-            anchors.leftMargin: 16
-            anchors.rightMargin: 16
-            spacing: 14
-            ControlsImpl.IconImage {
-                source: "qrc:/icons/lock.svg"
-                sourceSize: Qt.size(20, 20)
-                color: Qt.alpha(Window.window.textSecondary, 0.7)
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 7
-                Label {
-                    id: requirement
-                    Layout.fillWidth: true
-                    text: lock.instruction
-                    font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-                    color: Window.window.textSecondary
-                    wrapMode: Text.Wrap
-                }
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 4
-                    radius: 2
-                    color: Qt.alpha(Window.window.textSecondary, 0.16)
-                    Rectangle {
-                        width: parent.width * Math.min(1, lock.progress / lock.goal)
-                        height: parent.height
-                        radius: parent.radius
-                        color: Qt.alpha(Window.window.textSecondary, 0.65)
-                    }
-                }
-            }
-            Label {
-                id: count
-                objectName: lock.progressName
-                text: lock.progress + "/" + lock.goal
-                font: requirement.font
-                color: Window.window.textSecondary
-            }
-        }
+        instruction: qsTr("Record %1 distinct words").arg(goal)
     }
 
     component ExerciseOption: ItemDelegate {

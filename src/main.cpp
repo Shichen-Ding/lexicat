@@ -140,6 +140,7 @@ int main(int argc, char *argv[])
 
     Theme theme;
     Backend backend;
+    backend.recordLaunch(QDateTime::currentDateTime());
 
     const auto applyLanguage = [&] { translator.setOverride(backend.interfaceLanguage()); };
     QObject::connect(&backend, &Backend::interfaceLanguageChanged, &translator, applyLanguage);

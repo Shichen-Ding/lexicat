@@ -17,7 +17,7 @@ Popup {
         {key: "pumpkin", label: qsTr("Carved pumpkin"), toggle: "shelfPumpkin"},
         {key: "stack", label: qsTr("Book stack"), toggle: "shelfStack"},
         {key: "figure", label: qsTr("Lexicat figure"), toggle: "shelfFigure"},
-        {key: "charm", label: qsTr("Teru teru bōzu"), toggle: "shelfCharm"},
+        {key: "charm", label: qsTr("Teru Teru"), toggle: "shelfCharm"},
         {key: "pinwheel", label: qsTr("Pinwheel"), toggle: "shelfPinwheel"},
         {key: "fan", label: qsTr("Fan"), toggle: "shelfFan"},
         {key: "chest", label: qsTr("Chest"), toggle: "shelfChest"}
@@ -26,9 +26,8 @@ Popup {
         return preview ? !previewStored.includes(item.toggle) : backend.decorations[item.toggle]
     }
     readonly property var available: catalog.filter(item => displayed(item))
-    readonly property var stored: !preview && !backend.collectionUnlocked ? []
-        : catalog.filter(item => item.key !== "chest" && !displayed(item)
-            && (preview || item.key !== "book" || backend.booksUnlocked))
+    readonly property var stored: catalog.filter(item => item.key !== "chest" && !displayed(item)
+            && (preview || backend.unlockedDecorations.includes(item.toggle)))
     parent: Overlay.overlay
     modal: false
     dim: false

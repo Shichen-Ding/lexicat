@@ -118,7 +118,7 @@ Item {
         Accessible.ignored: !interactive
         Accessible.role: fan || pumpkin ? Accessible.CheckBox : Accessible.Button
         Accessible.name: placementLayer.decoration.kind === "moon" ? qsTr("Star and moon")
-            : placementLayer.decoration.kind === "charm" ? qsTr("Teru teru bōzu")
+            : placementLayer.decoration.kind === "charm" ? qsTr("Teru Teru")
             : placementLayer.canSpin ? qsTr("Pinwheel") : isChest ? qsTr("Chest") : pumpkin ? qsTr("Carved pumpkin")
             : vase ? qsTr("Eucalyptus vase") : qsTr("Fan power")
         Accessible.checked: pumpkin ? backend.decorations.pumpkinLit : fan && backend.decorations.fanPower

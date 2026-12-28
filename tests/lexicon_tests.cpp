@@ -1234,6 +1234,38 @@ private slots:
         QCOMPARE(QJsonDocument::fromVariant(reopened.notebook()), NotebookStore::read(dir.path()));
     }
 
+    void decorationMilestones()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            backend.recordLaunch(QDateTime(QDate(2026, 5, 31), QTime(21, 59)));
+            backend.recordLaunch(QDateTime(QDate(2026, 9, 1), QTime(0, 0)));
+            QVERIFY(backend.unlockedDecorations().isEmpty());
+            backend.setDecoration("shelfMoon", 1);
+            QVERIFY(!backend.decorations().value("shelfMoon").toBool());
+            backend.recordLaunch(QDateTime(QDate(2026, 8, 31), QTime(22, 0)));
+            QVERIFY(backend.unlockedDecorations().contains("shelfMoon"));
+            QVERIFY(backend.unlockedDecorations().contains("shelfFan"));
+            QCOMPARE(backend.newDecorations().size(), 2);
+            backend.acknowledgeDecoration("moon");
+            backend.recordLaunch(QDateTime(QDate(2026, 6, 1), QTime(23, 59)));
+            QCOMPARE(backend.newDecorations(), QStringList{"fan"});
+            for (int i = 1; i <= 4; ++i)
+                QVERIFY(backend.saveSentence("bank", "noun", "River", QString("Example %1.").arg(i)));
+            QVERIFY(backend.saveSentence("elm", "noun", "Tree", "An elm."));
+            QVERIFY(!backend.unlockedDecorations().contains("shelfTrophy"));
+            QVERIFY(!backend.unlockedDecorations().contains("shelfFigure"));
+            QVERIFY(backend.saveSentence("bank", "verb", "Turn", "Bank left."));
+            QVERIFY(backend.newDecorations().contains("trophy"));
+            QVERIFY(backend.deleteNotebookWord("bank"));
+        }
+        Backend reopened(dir.path());
+        QVERIFY(reopened.unlockedDecorations().contains("shelfTrophy"));
+        QVERIFY(reopened.unlockedDecorations().contains("shelfMoon"));
+        QVERIFY(reopened.unlockedDecorations().contains("shelfFan"));
+    }
+
     void booksMilestoneSurvivesMigrationAndRemoval()
     {
         QTemporaryDir dir;
@@ -1246,7 +1278,7 @@ private slots:
             Backend backend(dir.path());
             QVERIFY(backend.collectionUnlocked());
             QVERIFY(!backend.booksUnlocked());
-            QCOMPARE(backend.newDecorations(), QStringList{"moon"});
+            QVERIFY(backend.newDecorations().isEmpty());
             QVERIFY(!backend.decorations().value("shelfBooks").toBool());
             for (int i = 0; i < 30; ++i)
                 QVERIFY(backend.saveSentence("elm", "noun", "Tree", QString("Example %1.").arg(i)));
@@ -1435,12 +1467,20 @@ private slots:
         QTest::mouseRelease(window, Qt::LeftButton, {}, middle);
         QTRY_COMPARE(slider->property("value").toInt(), 15);
         QVERIFY(!previewBadge->isVisible());
+        auto *sample = root->findChild<QQuickItem *>("booksProgress");
+        QVERIFY(sample);
+        QCOMPARE(sample->property("progress").toInt(), 15);
+        auto *fill = sample->findChild<QQuickItem *>("milestoneFill");
+        QVERIFY(fill);
+        QTRY_VERIFY(fill->width() > 0);
+        QCOMPARE(fill->width(), fill->parentItem()->width() / 2);
         slider->forceActiveFocus();
         for (int i = 0; i < 15; ++i)
             QTest::keyClick(window, Qt::Key_Right);
         QTRY_VERIFY(previewBadge->isVisible());
         QCOMPARE(backend.booksProgress(), 0);
-        QVERIFY(!backend.booksUnlocked() && backend.newDecorations().isEmpty());
+        QVERIFY(!backend.booksUnlocked());
+        QCOMPARE(backend.newDecorations(), QStringList{"figure"});
         QVERIFY(QMetaObject::invokeMethod(root->findChild<QQuickItem *>("exitPreview"), "click"));
         QTRY_VERIFY(settings->property("visible").toBool());
         QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
@@ -1684,6 +1724,7 @@ private slots:
             }
             return nullptr;
         };
+        backend.recordLaunch(QDateTime(QDate(2026, 6, 1), QTime(22, 0)));
         auto *storeButton = visualChild(rail, "storeButton");
         QVERIFY(storeButton && QMetaObject::invokeMethod(storeButton, "click"));
         QCOMPARE(window->property("currentPage").toString(), QString("store"));
@@ -1708,14 +1749,14 @@ private slots:
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
         QVERIFY(backend.collectionUnlocked());
         QVERIFY(!backend.booksUnlocked());
-        QCOMPARE(backend.newDecorations().size(), 11);
+        QCOMPARE(backend.newDecorations().size(), 10);
         QVERIFY(!backend.newDecorations().contains("book"));
         auto *progress = store->findChild<QQuickItem *>("booksProgress");
         QVERIFY(progress);
-        QCOMPARE(progress->property("recorded").toInt(), 1);
+        QCOMPARE(progress->property("progress").toInt(), 1);
         for (int i = 2; i <= 29; ++i)
             QVERIFY(backend.saveSentence("oak", "noun", "A tree", QString("Oak %1.").arg(i)));
-        QCOMPARE(progress->property("recorded").toInt(), 29);
+        QCOMPARE(progress->property("progress").toInt(), 29);
         backend.setDecoration("shelfBooks", 1);
         QVERIFY(!backend.decorations().value("shelfBooks").toBool());
         QVERIFY(!bookSwitch->isEnabled());
@@ -1733,6 +1774,9 @@ private slots:
         QVERIFY(!badge->isVisible());
         QCOMPARE(backend.newDecorations().size(), 11);
         QCOMPARE(Backend(dir.path()).newDecorations(), backend.newDecorations());
+        auto *condition = store->findChild<QQuickItem *>("figureCondition");
+        QVERIFY(condition && condition->isVisible());
+        QVERIFY(condition->property("text").toString().contains("lexicat"));
         const auto lowerPosition = board->mapToScene(QPointF());
         const auto upperPosition = upper->mapToScene(QPointF());
         QVERIFY(QMetaObject::invokeMethod(bookSwitch, "click"));

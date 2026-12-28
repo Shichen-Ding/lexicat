@@ -1290,6 +1290,7 @@ ApplicationWindow {
                             onSearchRequested: (word) => win.lookup(word)
                             onCallingMascotChanged: if (!callingMascot) dialogue.stop()
                             onMascotCalled: {
+                                backend.recordMascotSearch()
                                 search.searchCleared()
                                 dialogue.answer()
                             }

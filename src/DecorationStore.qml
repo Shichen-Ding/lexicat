@@ -118,8 +118,18 @@ ColumnLayout {
         readonly property bool books: kind === "book"
         visible: !store.replay || books
         readonly property bool revealing: books && (store.replay || store.revealBooks) && store.reveal <= 0.5
-        readonly property bool unlocked: !revealing && (store.preview || store.replay
-            || (books ? backend.booksUnlocked : backend.collectionUnlocked))
+        readonly property bool earned: backend.unlockedDecorations.includes(toggle)
+        readonly property bool unlocked: !revealing && (store.preview || store.replay || earned)
+        readonly property string condition: {
+            switch (kind) {
+            case "book": return qsTr("Record %1 sentences.").arg(backend.booksGoal)
+            case "moon": return qsTr("Open Lexicat at or after 22:00.")
+            case "trophy": return qsTr("Earn your first Gold word.")
+            case "fan": return qsTr("Open Lexicat from June 1 to August 31.")
+            case "figure": return earned ? qsTr("Search for “lexicat” in Dictionary.") : qsTr("Hidden condition")
+            default: return qsTr("Save your first word in Wordbook.")
+            }
+        }
         readonly property bool fresh: unlocked && (store.replay || (!store.preview && backend.newDecorations.includes(kind)))
         function acknowledge() {
             if (fresh && !store.replay) backend.acknowledgeDecoration(kind)
@@ -150,10 +160,10 @@ ColumnLayout {
                     Layout.minimumWidth: implicitWidth
                 }
                 ControlsImpl.IconImage {
-                    visible: !card.unlocked
-                    source: card.revealing && store.reveal >= 0.5 ? "qrc:/icons/unlock.svg" : "qrc:/icons/lock.svg"
+                    visible: !card.unlocked && !card.books
+                    source: "qrc:/icons/lock.svg"
                     sourceSize: Qt.size(16, 16)
-                    color: card.revealing ? theme.accent : Window.window.textSecondary
+                    color: Window.window.textSecondary
                     Accessible.name: qsTr("Locked")
                 }
             }
@@ -169,6 +179,19 @@ ColumnLayout {
                     width: Math.min(parent.width, designWidth * (edit.checked ? percent / 100 : 60 / designHeight))
                     height: width * designHeight / designWidth
                     opacity: edit.checked ? alphaPercent / 100 : 1
+                }
+                AbstractButton {
+                    id: edit
+                    objectName: card.kind + "Appearance"
+                    anchors.fill: parent
+                    visible: card.unlocked && !store.replay
+                    checkable: true
+                    Accessible.name: card.label + " · " + qsTr("Appearance")
+                    ToolTip.visible: hovered || visualFocus
+                    ToolTip.text: qsTr("Appearance")
+                    ToolTip.delay: 500
+                    onClicked: card.acknowledge()
+                    ClickCursor {}
                 }
                 Loader {
                     objectName: card.kind + "Silhouette"
@@ -195,20 +218,21 @@ ColumnLayout {
             }
             SettingsCaption {
                 id: description
-                text: card.unlocked ? card.story
-                    : card.books ? qsTr("Record %1 sentences to unlock.").arg(backend.booksGoal)
-                    : qsTr("Save your first word in Wordbook to unlock.")
+                visible: card.unlocked || !card.books
+                text: card.unlocked ? card.story : card.condition
             }
             Loader {
                 Layout.fillWidth: true
                 visible: active
-                active: card.books && !card.unlocked && !store.replay
-                sourceComponent: UnlockProgress {
+                active: card.books && !card.unlocked
+                sourceComponent: MilestoneLock {
                     objectName: "booksProgress"
-                    label: qsTr("Sentences")
+                    compact: true
+                    title: card.label
+                    instruction: card.condition
                     goal: backend.booksGoal
-                    recorded: !card.revealing ? backend.booksProgress
-                        : store.reveal < 0.5 ? goal - 1 : goal
+                    progress: store.replay ? Math.round(store.reveal * 2 * goal)
+                        : !card.revealing ? backend.booksProgress : store.reveal < 0.5 ? goal - 1 : goal
                 }
             }
             SettingsCaption {
@@ -226,15 +250,12 @@ ColumnLayout {
             RowLayout {
                 visible: card.unlocked && !store.replay
                 Layout.fillWidth: true
-                Button {
-                    id: edit
-                    objectName: card.kind + "Appearance"
-                    flat: true
-                    text: qsTr("Appearance")
-                    checkable: true
-                    onClicked: card.acknowledge()
+                SettingsCaption {
+                    objectName: card.kind + "Condition"
+                    text: card.condition
+                    color: Window.window.textSecondary
+                    font.pixelSize: Typography.scaled(13, backend.fontSizePercent, Window.window)
                 }
-                Item { Layout.fillWidth: true }
                 Switch {
                     objectName: "store" + card.suffix
                     visible: card.unlocked
@@ -286,7 +307,7 @@ ColumnLayout {
         DecorationCard { kind: "pumpkin"; suffix: "Pumpkin"; label: qsTr("Carved pumpkin"); story: qsTr("A crooked grin for dark evenings. Tap to light it up.") }
         DecorationCard { kind: "stack"; suffix: "Stack"; label: qsTr("Book stack"); story: qsTr("A pile of books to read someday. The bottom one has been waiting for years.") }
         DecorationCard { kind: "figure"; suffix: "Figure"; label: qsTr("Lexicat figure"); story: qsTr("A tiny guardian for your shelves. Takes payment in sunbeams.") }
-        DecorationCard { kind: "charm"; suffix: "Charm"; label: qsTr("Teru teru bōzu"); story: qsTr("A wish for clear skies, tied with a ribbon. Tap to set it swinging.") }
+        DecorationCard { kind: "charm"; suffix: "Charm"; label: qsTr("Teru Teru"); story: qsTr("A wish for clear skies, tied with a ribbon. Tap to set it swinging.") }
         DecorationCard { kind: "pinwheel"; suffix: "Pinwheel"; label: qsTr("Pinwheel"); story: qsTr("Four little sails waiting for a breeze. Tap for a spin or aim the fan at them.") }
         DecorationCard { kind: "fan"; suffix: "Fan"; label: qsTr("Fan"); story: qsTr("A summer breeze on demand. Tap to start or stop the fan.") }
         DecorationCard { kind: "chest"; suffix: "Chest"; label: qsTr("Chest"); story: qsTr("Somehow there is always room for one more treasure.") }

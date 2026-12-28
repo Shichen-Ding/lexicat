@@ -150,7 +150,7 @@ Column {
         return row ? backend.notebookEntry(row.position) : null
     }
     property bool goldOnly: false
-    readonly property int goldThreshold: 5
+    readonly property int goldThreshold: backend.goldThreshold
 
     property var sentenceIndex: ({ counts: {}, total: 0, gold: 0 })
     function indexSentences(entries) {
