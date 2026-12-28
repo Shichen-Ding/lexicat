@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Shelves stay aligned with Lexicat as you resize the window. Show or hide each shelf in Developer settings. Save a default size and opacity for each decoration. Drag items to six floor slots without moving Lexicat. Click the fan to spin the pinwheel. Use ← and → to turn the fan.
+- **Decoration store** Shelves stay aligned with Lexicat as you resize the window. Show or hide each shelf in Developer settings. Save a default size and opacity for each decoration. All six floor slots now sit above the version label. Click the fan to spin the pinwheel. Use ← and → to turn the fan.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

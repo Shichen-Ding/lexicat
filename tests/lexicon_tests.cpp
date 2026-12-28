@@ -1292,8 +1292,10 @@ private slots:
         Backend reopened(dir.path());
         QCOMPARE(reopened.mascotPosition(), 23);
         backend.setMascotPosition(100);
-        const auto gap = window->height() - pos.y() - 0.924 * cat->height();
-        QVERIFY(gap >= 12 && gap <= 16);
+        auto *footer = root->findChild<QQuickItem *>("versionFooter");
+        QVERIFY(footer && footer->isVisible());
+        const auto gap = footer->mapToScene(QPointF()).y() - pos.y() - 0.924 * cat->height();
+        QVERIFY(gap >= 8 && gap <= 12);
         for (const auto &color : {QString("#f1a570"), QString("#143050")}) {
             theme.setAccentOverride(color);
             QCOMPARE(cat->property("accent").value<QColor>(), QColor(color));
@@ -1460,8 +1462,8 @@ private slots:
         QVERIFY(books->mapToScene(QPointF()).x() >= cat->mapToScene(QPointF()).x() + cat->width());
         QCOMPARE(cat->mapToScene(QPointF()), pos);
         QVERIFY(books->mapToScene(QPointF(books->width(), 0)).x() <= window->width());
-        auto *footer = root->findChild<QQuickItem *>("versionFooter");
-        QVERIFY(footer && footer->opacity() == 0);
+        QVERIFY(footer->isVisible() && footer->opacity() == 1);
+        QVERIFY(books->mapToScene(QPointF(0, books->height())).y() + 9 <= footer->mapToScene(QPointF()).y());
         QCOMPARE(Backend(dir.path()).decorations().value("bookSlot").toInt(), 15);
         dragDecoration(books, floorTarget);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 10);
@@ -1514,6 +1516,7 @@ private slots:
                                  QSize(1920, 900), QSize(820, 680)}) {
             window->resize(size);
             QTRY_COMPARE(window->contentItem()->size(), QSizeF(size));
+            QVERIFY(floorArea->mapToScene(QPointF()).y() + 9 <= footer->mapToScene(QPointF()).y());
             for (auto *item : {shelf, upper}) {
                 // The test app has no version string, leaving less room to the right of the cat.
                 const auto expectedX = qMin(cat->mapToScene(QPointF()).x(), size.width() - item->width());

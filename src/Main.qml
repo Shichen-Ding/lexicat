@@ -917,9 +917,9 @@ ApplicationWindow {
             z: shelfTool.visible ? 3 : 0
             anchors.left: navigationRail.right
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
+            anchors.bottomMargin: mascot.floorMargin
             width: mascot.availableWidth
-            height: Math.max(0, scroll.height + mascot.footerSpace - 14)
+            height: Math.max(0, scroll.height + mascot.footerSpace - mascot.floorMargin)
             DictionaryShelf {
                 id: primaryShelf
                 expanded: shelfScene.usesEndSlot(8)
@@ -939,7 +939,6 @@ ApplicationWindow {
                 // Anchor the sixth slot to the mascot, even when it extends into the footer.
                 readonly property real extraWidth: Math.min(80 * mascot.width / 155,
                     Math.max(0, parent.width - mascot.width - 12) / (backend.shelfSlots + 1))
-                readonly property bool extended: shelfScene.dragging || shelfTool.visible || shelfScene.usesEndSlot(15)
                 readonly property real extraLeft: mascot.x - parent.x + mascot.width + 6
                 readonly property real leftRoom: Math.max(0, mascot.x - parent.x - 6)
                 readonly property real rightRoom: Math.max(0, parent.width - extraLeft - extraWidth)
@@ -1027,6 +1026,7 @@ ApplicationWindow {
             readonly property real preferredWidth: Math.max(90, 90 + (win.width - 360) * 65 / 460)
             readonly property real availableWidth: Math.max(0, parent.width - navigationRail.width
                 - versionFooter.width - win.pageMargin - 6)
+            readonly property real floorMargin: win.footerMargin + versionFooter.height + 10
             readonly property real footerSpace: versionFooter.Layout.topMargin
                 + versionFooter.height + win.footerMargin
             width: Math.min(155, preferredWidth, availableWidth, win.height / 4)
@@ -1035,7 +1035,7 @@ ApplicationWindow {
             anchors.leftMargin: Math.round((availableWidth - width) * backend.mascotPosition / 100)
             anchors.bottom: parent.bottom
             // The SVG includes about 8% transparent space below the book.
-            anchors.bottomMargin: 14 - Math.round(height * 0.08)
+            anchors.bottomMargin: floorMargin - Math.round(height * 0.08)
 
             Rectangle {
                 objectName: "mascotGreeting"
@@ -2115,9 +2115,6 @@ ApplicationWindow {
             Row {
                 id: versionFooter
                 objectName: "versionFooter"
-                // Retain the row's layout footprint so placing an item cannot move Lexicat.
-                opacity: shelfScene.visible && floorArea.extended
-                    && floorArea.extraLeft + floorArea.extraWidth > shelfScene.width ? 0 : 1
                 visible: win.currentPage !== "wordbook" || win.height >= 400
                 Layout.alignment: Qt.AlignRight
                 Layout.rightMargin: win.pageMargin
