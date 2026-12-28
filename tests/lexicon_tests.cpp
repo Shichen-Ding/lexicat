@@ -1412,7 +1412,7 @@ private slots:
         QTRY_VERIFY(tool->property("opened").toBool());
         QTRY_VERIFY(!settings->property("visible").toBool());
         QVERIFY(!tool->property("dim").toBool());
-        const auto arrangingPosition = cat->mapToScene(QPointF());
+        QCOMPARE(cat->mapToScene(QPointF()), pos);
         const auto dragDecoration = [&](QQuickItem *item, QPoint end) {
             const auto start = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
             QTest::mousePress(window, Qt::LeftButton, {}, start);
@@ -1435,7 +1435,10 @@ private slots:
         dragDecoration(books, rightTarget);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 15);
         QVERIFY(books->mapToScene(QPointF()).x() >= cat->mapToScene(QPointF()).x() + cat->width());
-        QVERIFY(books->x() + books->width() <= floorArea->parentItem()->width());
+        QCOMPARE(cat->mapToScene(QPointF()), pos);
+        QVERIFY(books->mapToScene(QPointF(books->width(), 0)).x() <= window->width());
+        auto *footer = root->findChild<QQuickItem *>("versionFooter");
+        QVERIFY(footer && footer->opacity() == 0);
         QCOMPARE(Backend(dir.path()).decorations().value("bookSlot").toInt(), 15);
         dragDecoration(books, floorTarget);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 10);
@@ -1498,9 +1501,10 @@ private slots:
         QCOMPARE(backend.shelfPosition(), QPoint(37, 37));
         QVERIFY(shelf->x() > 0 && shelf->y() < originalY);
         QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(37, 37));
-        QCOMPARE(cat->mapToScene(QPointF()), arrangingPosition);
+        QCOMPARE(cat->mapToScene(QPointF()), pos);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!tool->property("visible").toBool());
+        QCOMPARE(footer->opacity(), 1.0);
         QCOMPARE(cat->mapToScene(QPointF()), pos);
         QVERIFY(QMetaObject::invokeMethod(settings, "open"));
         QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
