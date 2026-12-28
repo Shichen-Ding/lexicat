@@ -1503,7 +1503,7 @@ ApplicationWindow {
                 id: pageHeader
                 readonly property bool practiceMenu: win.currentPage === "practice"
                     && (win.previewPage === "practice" || !exercises.item?.section)
-                visible: practiceMenu || win.previewPage === "dashboard"
+                visible: practiceMenu || win.previewPage === "dashboard" || win.previewPage === "store"
                 Layout.topMargin: practiceMenu ? win.pageGap : 0
                 Layout.preferredWidth: Math.min(win.pageWidth, scroll.availableWidth - 2 * win.pageMargin)
                 Layout.fillWidth: false
@@ -1512,7 +1512,8 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     id: pageTitle
                     page: win.currentPage
-                    title: pageHeader.practiceMenu ? qsTr("Practice") : qsTr("Dashboard preview")
+                    title: pageHeader.practiceMenu ? qsTr("Practice")
+                        : win.previewPage === "store" ? qsTr("Collection") : qsTr("Dashboard preview")
                 }
                 Button {
                     id: exitPreview
@@ -1716,11 +1717,15 @@ ApplicationWindow {
 
                     Loader {
                         id: store
-                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
+                        width: Math.min(win.previewPage === "store" ? 320 : win.pageWidth, page.width - 2 * win.pageMargin)
                         x: (page.width - width) / 2
                         y: 8
                         active: win.currentPage === "store"
-                        sourceComponent: DecorationStore { preview: notebook.previewDecorations }
+                        sourceComponent: DecorationStore {
+                            preview: notebook.previewDecorations
+                            replay: win.previewPage === "store"
+                            motionEnabled: navigationRail.motionEnabled
+                        }
                     }
 
                     Loader {

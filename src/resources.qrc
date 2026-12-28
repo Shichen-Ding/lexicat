@@ -158,6 +158,7 @@
         <file>SentenceUsage.qml</file>
         <file>WritingEditor.qml</file>
         <file>ActivityCalendar.qml</file>
+        <file>UnlockProgress.qml</file>
         <file>CalendarLock.qml</file>
         <file>icons/unlock.svg</file>
         <file>icons/lock-shackle.svg</file>

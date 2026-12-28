@@ -26,8 +26,9 @@ Popup {
         return preview ? !previewStored.includes(item.toggle) : backend.decorations[item.toggle]
     }
     readonly property var available: catalog.filter(item => displayed(item))
-    readonly property var stored: !preview && !backend.booksUnlocked ? []
-        : catalog.filter(item => item.key !== "chest" && !displayed(item))
+    readonly property var stored: !preview && !backend.collectionUnlocked ? []
+        : catalog.filter(item => item.key !== "chest" && !displayed(item)
+            && (preview || item.key !== "book" || backend.booksUnlocked))
     parent: Overlay.overlay
     modal: false
     dim: false

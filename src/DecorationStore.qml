@@ -9,16 +9,33 @@ ColumnLayout {
     id: store
     objectName: "decorationStore"
     required property bool preview
+    required property bool replay
+    required property bool motionEnabled
+    readonly property bool revealBooks: !preview && !replay && backend.booksUnlocked && backend.newDecorations.includes("book")
+    property real reveal: 1
+    onReplayChanged: if (replay && motionEnabled) revealAnimation.restart()
+    onRevealBooksChanged: {
+        if (revealBooks && motionEnabled) revealAnimation.restart()
+        else if (!replay) revealAnimation.complete()
+    }
+    onMotionEnabledChanged: if (!motionEnabled) revealAnimation.complete()
+    SequentialAnimation {
+        id: revealAnimation
+        NumberAnimation { target: store; property: "reveal"; from: 0; to: 0.5; duration: 600; easing.type: Easing.OutCubic }
+        PauseAnimation { duration: 180 }
+        NumberAnimation { target: store; property: "reveal"; to: 1; duration: 340; easing.type: Easing.OutBack }
+    }
     spacing: 12
 
     PageHeading {
+        visible: !store.replay
         Layout.fillWidth: true
         page: "store"
         title: qsTr("Collection")
     }
 
     SettingsCaption {
-        visible: store.preview
+        visible: store.preview && !store.replay
         text: qsTr("Previewing all decorations. Your collection is unchanged.")
     }
 
@@ -28,10 +45,14 @@ ColumnLayout {
         required property string label
         required property string story
         property string contributor: ""
-        readonly property bool unlocked: store.preview || backend.booksUnlocked
-        readonly property bool fresh: !store.preview && backend.newDecorations.includes(kind)
+        readonly property bool books: kind === "book"
+        visible: !store.replay || books
+        readonly property bool revealing: books && (store.replay || store.revealBooks) && store.reveal <= 0.5
+        readonly property bool unlocked: !revealing && (store.preview || store.replay
+            || (books ? backend.booksUnlocked : backend.collectionUnlocked))
+        readonly property bool fresh: unlocked && (store.replay || (!store.preview && backend.newDecorations.includes(kind)))
         function acknowledge() {
-            if (fresh) backend.acknowledgeDecoration(kind)
+            if (fresh && !store.replay) backend.acknowledgeDecoration(kind)
         }
         TapHandler { onTapped: card.acknowledge() }
         required property string suffix
@@ -60,9 +81,9 @@ ColumnLayout {
                 }
                 ControlsImpl.IconImage {
                     visible: !card.unlocked
-                    source: "qrc:/icons/lock.svg"
+                    source: card.revealing && store.reveal >= 0.5 ? "qrc:/icons/unlock.svg" : "qrc:/icons/lock.svg"
                     sourceSize: Qt.size(16, 16)
-                    color: Window.window.textSecondary
+                    color: card.revealing ? theme.accent : Window.window.textSecondary
                     Accessible.name: qsTr("Locked")
                 }
             }
@@ -73,6 +94,7 @@ ColumnLayout {
                     id: art
                     kind: card.kind
                     visible: card.unlocked
+                    scale: card.books && (store.replay || store.revealBooks) ? 0.6 + 0.4 * store.reveal : 1
                     anchors.centerIn: parent
                     width: Math.min(parent.width, designWidth * (edit.checked ? percent / 100 : 60 / designHeight))
                     height: width * designHeight / designWidth
@@ -103,7 +125,22 @@ ColumnLayout {
             }
             SettingsCaption {
                 id: description
-                text: card.unlocked ? card.story : qsTr("Save your first word in Wordbook to unlock.")
+                text: card.unlocked ? card.story
+                    : card.books ? qsTr("Record %1 sentences to unlock.").arg(backend.booksGoal)
+                    : qsTr("Save your first word in Wordbook to unlock.")
+            }
+            Loader {
+                Layout.fillWidth: true
+                visible: active
+                active: card.books && !card.unlocked
+                sourceComponent: UnlockProgress {
+                    objectName: "booksProgress"
+                    label: qsTr("Sentences")
+                    goal: backend.booksGoal
+                    recorded: !card.revealing ? backend.booksProgress
+                        : store.replay ? Math.round(store.reveal * 2 * goal)
+                        : store.reveal < 0.5 ? goal - 1 : goal
+                }
             }
             SettingsCaption {
                 visible: card.unlocked && !!card.contributor
@@ -118,7 +155,7 @@ ColumnLayout {
             }
             Item { Layout.fillHeight: true }
             RowLayout {
-                visible: card.unlocked
+                visible: card.unlocked && !store.replay
                 Layout.fillWidth: true
                 Button {
                     id: edit
@@ -134,7 +171,7 @@ ColumnLayout {
                     visible: card.unlocked
                     Accessible.name: card.label
                     font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
-                    enabled: !store.preview && backend.booksUnlocked && !(card.kind === "chest" && checked)
+                    enabled: !store.preview && !store.replay && card.unlocked && !(card.kind === "chest" && checked)
                     checked: store.preview || backend.decorations[card.toggle]
                     onToggled: {
                         card.acknowledge()
@@ -159,7 +196,7 @@ ColumnLayout {
             Loader {
                 Layout.fillWidth: true
                 visible: active
-                active: edit.checked && card.unlocked
+                active: edit.checked && card.unlocked && !store.replay
                 sourceComponent: DecorationAppearance { prefix: card.kind }
             }
         }
@@ -169,7 +206,7 @@ ColumnLayout {
         objectName: "decorationGrid"
         Layout.fillWidth: true
         readonly property int cardWidth: Math.max(220, Typography.scaled(220, backend.fontSizePercent, Window.window))
-        columns: Math.max(1, Math.floor((store.width + columnSpacing) / (cardWidth + columnSpacing)))
+        columns: store.replay ? 1 : Math.max(1, Math.floor((store.width + columnSpacing) / (cardWidth + columnSpacing)))
         columnSpacing: 10
         rowSpacing: 10
         DecorationCard { kind: "book"; suffix: "Books"; label: qsTr("Books"); story: qsTr("A few old friends. One still has a bookmark where you fell asleep.") }

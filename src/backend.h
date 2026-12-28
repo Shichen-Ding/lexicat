@@ -42,6 +42,9 @@ class Backend : public QObject {
     Q_PROPERTY(bool spoilersRevealed READ spoilersRevealed NOTIFY spoilersRevealedChanged)
     Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
     Q_PROPERTY(QStringList newDecorations READ newDecorations NOTIFY newDecorationsChanged)
+    Q_PROPERTY(bool collectionUnlocked READ collectionUnlocked NOTIFY collectionUnlockedChanged)
+    Q_PROPERTY(int booksGoal READ booksGoal CONSTANT)
+    Q_PROPERTY(int booksProgress READ booksProgress NOTIFY notebookChanged)
     Q_PROPERTY(bool booksUnlocked READ booksUnlocked NOTIFY booksUnlockedChanged)
     Q_PROPERTY(int shelfSlots READ shelfSlots CONSTANT)
     Q_PROPERTY(QVariantMap decorations READ decorations NOTIFY decorationsChanged)
@@ -180,6 +183,9 @@ public:
     void setInterfaceLanguage(const QString &code);
     QStringList newDecorations() const { return m_newDecorations; }
     Q_INVOKABLE void acknowledgeDecoration(const QString &kind);
+    bool collectionUnlocked() const { return m_collectionUnlocked; }
+    int booksGoal() const { return 30; }
+    int booksProgress() const { return m_booksUnlocked ? booksGoal() : m_booksProgress; }
     bool booksUnlocked() const { return m_booksUnlocked; }
     Q_INVOKABLE bool canStandOnFloor(const QString &kind) const;
     Q_INVOKABLE int decorationSlotCount(const QString &kind) const;
@@ -343,6 +349,7 @@ signals:
     void spoilersRevealedChanged();
     void interfaceLanguageChanged();
     void newDecorationsChanged();
+    void collectionUnlockedChanged();
     void booksUnlockedChanged();
     void decorationsChanged();
     void shelfPositionChanged();
@@ -512,6 +519,8 @@ private:
     bool m_spoilersRevealed = false;
     QString m_interfaceLanguage;
     QStringList m_newDecorations;
+    bool m_collectionUnlocked = false;
+    int m_booksProgress = 0;
     bool m_booksUnlocked = false;
     QVariantMap m_decorations;
     QPoint m_shelfPosition{100, 82};

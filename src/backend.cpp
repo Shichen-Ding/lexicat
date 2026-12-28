@@ -4259,6 +4259,7 @@ bool Backend::rememberContextDefinition(const QString &word, const QString &defi
 
 void Backend::setSavedRecords(const QVariantList &records, const QVariantList &previous)
 {
+    int sentenceTotal = 0;
     QList<NotebookRow> saved;
     QList<NotebookRow> notebook;
     QSet<QString> sources, archives;
@@ -4288,8 +4289,11 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
                 if (flags.contains(name))
                     archives.insert(name);
             }
-            if (!fields.value("sentences").toStringList().isEmpty())
+            const auto count = fields.value("sentences").toStringList().size();
+            if (count) {
+                sentenceTotal += count;
                 recorded.append(sense);
+            }
         }
         if (recorded.size() == senses.size()) {
             notebook.append(saved.constLast());
@@ -4344,16 +4348,24 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
         }
         m_searchText = {};
         m_notebook = notebook;
-        if (!m_notebook.isEmpty() && !m_booksUnlocked && !m_appearanceSettings.value("booksUnlocked").toBool()) {
-            m_appearanceSettings.setValue("booksUnlocked", true);
-            // The original set is earned together. Existing owners keep their seen state.
-            for (auto it = m_decorations.cbegin(); it != m_decorations.cend(); ++it)
-                if (it.key().endsWith("Slot"))
-                    m_newDecorations.append(it.key().chopped(4));
-            m_appearanceSettings.setValue("newDecorations", m_newDecorations);
-            m_booksUnlocked = true;
-            emit newDecorationsChanged();
-            emit booksUnlockedChanged();
+        m_booksProgress = qMin(sentenceTotal, booksGoal());
+        if ((!m_collectionUnlocked && !m_notebook.isEmpty())
+                || (!m_booksUnlocked && m_booksProgress == booksGoal())) {
+            auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
+            // The legacy booksUnlocked key belongs to the first-word collection.
+            if (!m_appearanceSettings.value("booksUnlocked").toBool()) {
+                m_appearanceSettings.setValue("booksUnlocked", true);
+                for (auto it = m_decorations.cbegin(); it != m_decorations.cend(); ++it)
+                    if (it.key().endsWith("Slot") && it.key() != "bookSlot")
+                        fresh.append(it.key().chopped(4));
+            }
+            if (m_booksProgress == booksGoal() && !m_appearanceSettings.value("booksSentenceGoalMet").toBool()) {
+                m_appearanceSettings.setValue("booksSentenceGoalMet", true);
+                fresh.append("book");
+            }
+            fresh.removeDuplicates();
+            m_appearanceSettings.setValue("newDecorations", fresh);
+            reloadAppearanceSettings();
         }
         m_activityCounts.clear();
         if (!m_calendarUnlocked) checkCalendarStreak();
@@ -4510,20 +4522,26 @@ void Backend::reloadAppearanceSettings()
         m_interfaceLanguage = language;
         emit interfaceLanguageChanged();
     }
-    const auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
+    const bool unlocked = m_appearanceSettings.value("booksUnlocked").toBool();
+    if (unlocked != m_collectionUnlocked) {
+        m_collectionUnlocked = unlocked;
+        emit collectionUnlockedChanged();
+    }
+    const bool books = m_appearanceSettings.value("booksSentenceGoalMet").toBool();
+    if (books != m_booksUnlocked) {
+        m_booksUnlocked = books;
+        emit booksUnlockedChanged();
+    }
+    auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
+    if (!books) fresh.removeAll("book");
     if (fresh != m_newDecorations) {
         m_newDecorations = fresh;
         emit newDecorationsChanged();
     }
-    const bool unlocked = m_appearanceSettings.value("booksUnlocked").toBool();
-    if (unlocked != m_booksUnlocked) {
-        m_booksUnlocked = unlocked;
-        emit booksUnlockedChanged();
-    }
     QVariantMap decorations;
     QSet<int> topSlots, hangingSlots;
     const auto load = [&](const QString &prefix, const QString &toggle, int slot, int size = 60) {
-        decorations[toggle] = unlocked && m_appearanceSettings.value(toggle).toBool();
+        decorations[toggle] = (prefix == "book" ? books : unlocked) && m_appearanceSettings.value(toggle).toBool();
         const auto slotKey = prefix + "Slot";
         int saved = m_appearanceSettings.value(slotKey, slot).toInt();
         const int capacity = decorationSlotCount(prefix);
@@ -4669,6 +4687,7 @@ void Backend::acknowledgeDecoration(const QString &kind)
         return;
     auto fresh = m_appearanceSettings.value("newDecorations").toStringList();
     fresh.removeAll(kind);
+    if (!m_booksUnlocked) fresh.removeAll("book");
     m_appearanceSettings.setValue("newDecorations", fresh);
     m_newDecorations = fresh;
     emit newDecorationsChanged();
@@ -4683,7 +4702,7 @@ void Backend::setDecoration(const QString &key, int value)
     const bool toggle = key.startsWith("shelf");
     if (toggle || key == "fanPower" || key == "fanRight" || key == "pumpkinLit"
         || key == "showShelf1" || key == "showShelf2") {
-        if ((toggle && !m_booksUnlocked) || (value != 0 && value != 1))
+        if ((toggle && !(key == "shelfBooks" ? m_booksUnlocked : m_collectionUnlocked)) || (value != 0 && value != 1))
             return;
         m_appearanceSettings.setValue(key, bool(value));
     } else if (key.endsWith("Slot")) {

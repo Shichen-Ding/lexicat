@@ -161,6 +161,17 @@ ColumnLayout {
         }
     }
 
+    Heading { text: qsTr("Books") }
+    SettingsCard {
+        contentItem: SettingsAction {
+            objectName: "replayBooks"
+            divider: false
+            glyph: "update"
+            text: qsTr("Replay unlock")
+            onClicked: panel.previewRequested("store")
+        }
+    }
+
     Heading { text: qsTr("Practice") }
     SettingsCard {
         contentItem: ColumnLayout {

@@ -181,37 +181,12 @@ Column {
         ClickCursor {}
     }
 
-    ColumnLayout {
+    UnlockProgress {
         visible: !gate.earned
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width, Math.max(190, heading.implicitWidth))
-        spacing: 9
-        RowLayout {
-            id: heading
-            Layout.fillWidth: true
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Today")
-                font.pixelSize: Typography.scaled(15, backend.fontSizePercent, Window.window)
-                wrapMode: Text.Wrap
-            }
-            Label {
-                text: gate.recorded + "/" + gate.goal
-                color: gate.muted
-                font.pixelSize: Typography.scaled(14, backend.fontSizePercent, Window.window)
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 4
-            radius: 2
-            color: Window.window.lineColor
-            Rectangle {
-                height: parent.height
-                width: parent.width * Math.min(1, gate.recorded / gate.goal)
-                radius: parent.radius
-                color: theme.accent
-            }
-        }
+        width: Math.min(parent.width, Math.max(190, implicitWidth))
+        label: qsTr("Today")
+        recorded: gate.recorded
+        goal: gate.goal
     }
 }
