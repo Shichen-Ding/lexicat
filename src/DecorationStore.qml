@@ -123,10 +123,10 @@ ColumnLayout {
         readonly property string condition: {
             switch (kind) {
             case "book": return qsTr("Record %1 sentences.").arg(backend.booksGoal)
-            case "moon": return qsTr("Open Lexicat at or after 22:00.")
+            case "moon": return qsTr("Open Lexicat late at night.")
             case "trophy": return qsTr("Earn your first Gold word.")
-            case "fan": return qsTr("Open Lexicat from June 1 to August 31.")
-            case "figure": return earned ? qsTr("Search for “lexicat” in Dictionary.") : qsTr("Hidden condition")
+            case "fan": return qsTr("Open Lexicat during the hot season.")
+            case "figure": return earned ? qsTr("Search for “lexicat” in Dictionary.") : "???"
             default: return qsTr("Save your first word in Wordbook.")
             }
         }
@@ -146,7 +146,9 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 SettingsCaption {
-                    text: card.label
+                    id: cardTitle
+                    objectName: card.kind + "Title"
+                    text: card.unlocked ? card.label : "???"
                     color: Window.window.textPrimary
                     font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
                     font.weight: Font.DemiBold
@@ -186,7 +188,7 @@ ColumnLayout {
                     anchors.fill: parent
                     visible: card.unlocked && !store.replay
                     checkable: true
-                    Accessible.name: card.label + " · " + qsTr("Appearance")
+                    Accessible.name: cardTitle.text + " · " + qsTr("Appearance")
                     ToolTip.visible: hovered || visualFocus
                     ToolTip.text: qsTr("Appearance")
                     ToolTip.delay: 500
@@ -218,17 +220,22 @@ ColumnLayout {
             }
             SettingsCaption {
                 id: description
+                objectName: card.kind + "Description"
+                Layout.fillHeight: !card.unlocked
+                horizontalAlignment: card.unlocked ? Text.AlignLeft : Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
                 visible: card.unlocked || !card.books
                 text: card.unlocked ? card.story : card.condition
             }
             Loader {
                 Layout.fillWidth: true
                 visible: active
+                Layout.fillHeight: active
                 active: card.books && !card.unlocked
                 sourceComponent: MilestoneLock {
                     objectName: "booksProgress"
                     compact: true
-                    title: card.label
+                    title: cardTitle.text
                     instruction: card.condition
                     goal: backend.booksGoal
                     progress: store.replay ? Math.round(store.reveal * 2 * goal)
@@ -246,7 +253,7 @@ ColumnLayout {
                     ? qsTr("Drag items into the chest to store them. Click it to take them out.")
                     : qsTr("Once added, the chest can be moved but cannot be removed.")
             }
-            Item { Layout.fillHeight: true }
+            Item { visible: card.unlocked; Layout.fillHeight: true }
             RowLayout {
                 visible: card.unlocked && !store.replay
                 Layout.fillWidth: true
@@ -259,7 +266,7 @@ ColumnLayout {
                 Switch {
                     objectName: "store" + card.suffix
                     visible: card.unlocked
-                    Accessible.name: card.label
+                    Accessible.name: cardTitle.text
                     font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
                     enabled: !store.preview && !store.replay && card.unlocked && !(card.kind === "chest" && checked)
                     checked: store.preview || backend.decorations[card.toggle]

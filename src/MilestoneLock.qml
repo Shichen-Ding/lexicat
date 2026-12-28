@@ -36,6 +36,7 @@ Rectangle {
             Label {
                 id: requirement
                 Layout.fillWidth: true
+                horizontalAlignment: lock.compact ? Text.AlignHCenter : Text.AlignLeft
                 text: lock.instruction
                 font.pixelSize: Typography.scaled(lock.compact ? 14 : 15, backend.fontSizePercent, Window.window)
                 color: Window.window.textSecondary

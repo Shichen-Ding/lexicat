@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window. The sidebar has one fewer button.
-- **Collection** Browse up to three decorations per row. Unlock conditions stay on each card after you earn it. Look for NEW on your latest finds and click the artwork to adjust its size and opacity. Drag items into the chest to put them away and click the chest to place them again.
+- **Collection** Locked decorations show a silhouette and a centered clue. Earn one to reveal its name and story. Look for NEW on your latest finds and click the artwork to adjust its size and opacity. Drag items into the chest to put them away and click the chest to place them again.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

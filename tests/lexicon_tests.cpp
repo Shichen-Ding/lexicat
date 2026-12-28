@@ -1744,6 +1744,13 @@ private slots:
         QVERIFY(!bookSwitch->isEnabled());
         auto *silhouette = store->findChild<QQuickItem *>("bookSilhouette");
         auto *badge = store->findChild<QQuickItem *>("bookNewBadge");
+        auto *bookTitle = store->findChild<QQuickItem *>("bookTitle");
+        auto *trophyTitle = store->findChild<QQuickItem *>("trophyTitle");
+        auto *hint = store->findChild<QQuickItem *>("trophyDescription");
+        QVERIFY(bookTitle && trophyTitle && hint);
+        QCOMPARE(bookTitle->property("text").toString(), QString("???"));
+        QCOMPARE(trophyTitle->property("text").toString(), QString("???"));
+        QCOMPARE(hint->property("horizontalAlignment").toInt(), int(Qt::AlignHCenter));
         QVERIFY(silhouette && silhouette->property("active").toBool());
         QVERIFY(badge && !badge->isVisible());
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
@@ -1764,6 +1771,9 @@ private slots:
         QVERIFY(backend.booksUnlocked());
         QTRY_VERIFY(bookSwitch->isEnabled());
         QVERIFY(!silhouette->property("active").toBool());
+        QCOMPARE(bookTitle->property("text").toString(), QString("Books"));
+        QCOMPARE(trophyTitle->property("text").toString(), QString("Trophy"));
+        QCOMPARE(hint->property("horizontalAlignment").toInt(), int(Qt::AlignLeft));
         QCOMPARE(backend.newDecorations().size(), 12);
         QVERIFY(badge->isVisible());
         auto customize = [store](const QString &kind) {
