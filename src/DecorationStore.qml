@@ -28,8 +28,10 @@ ColumnLayout {
         contentItem: ColumnLayout {
             Item {
                 Layout.fillWidth: true
-                implicitHeight: store.preview || backend.booksUnlocked ? 153 : 102
+                Layout.fillHeight: true
+                implicitHeight: Math.max(102, art.designHeight) * (appearance.visible ? 1.5 : 1)
                 DecorationArt {
+                    id: art
                     kind: card.kind
                     anchors.centerIn: parent
                     width: Math.min(parent.width, designWidth * (appearance.visible ? percent / 100 : 1))
@@ -71,5 +73,7 @@ ColumnLayout {
         DecorationCard { kind: "moon"; suffix: "Moon"; label: qsTr("Star and moon") }
         DecorationCard { kind: "trophy"; suffix: "Trophy"; label: qsTr("Trophy") }
         DecorationCard { kind: "clock"; suffix: "Clock"; label: qsTr("Alarm clock") }
+        DecorationCard { kind: "vase"; suffix: "Vase"; label: qsTr("Eucalyptus vase") }
+        DecorationCard { kind: "pumpkin"; suffix: "Pumpkin"; label: qsTr("Carved pumpkin") }
     }
 }

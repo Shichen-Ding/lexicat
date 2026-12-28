@@ -1585,10 +1585,16 @@ private slots:
         backend.setDecoration("moonOpacity", 68);
         QCOMPARE(moon->width(), 72.0);
         QCOMPARE(moon->opacity(), 0.68);
-        for (const auto *name : {"storeTrophy", "storeClock"}) {
+        for (const auto *name : {"storeTrophy", "storeClock", "storeVase", "storePumpkin"}) {
             auto *toggle = store->findChild<QQuickItem *>(name);
             QVERIFY(toggle && QMetaObject::invokeMethod(toggle, "click"));
         }
+        const auto vaseSlot = backend.decorations().value("vaseSlot");
+        const auto pumpkinSlot = backend.decorations().value("pumpkinSlot");
+        QVERIFY(vaseSlot != pumpkinSlot);
+        backend.setDecoration("vaseSlot", pumpkinSlot.toInt());
+        backend.setDecoration("vaseSize", 150);
+        backend.setDecoration("pumpkinOpacity", 65);
         const auto trophySlot = backend.decorations().value("trophySlot");
         const auto clockSlot = backend.decorations().value("clockSlot");
         backend.setDecoration("clockSlot", trophySlot.toInt());
@@ -1598,6 +1604,10 @@ private slots:
         QCOMPARE(backend.decorations().value("clockColor").toInt(), 2);
         backend.setDecoration("clockColor", 99);
         Backend savedAppearance(dir.path());
+        QCOMPARE(savedAppearance.decorations().value("vaseSlot"), pumpkinSlot);
+        QCOMPARE(savedAppearance.decorations().value("pumpkinSlot"), vaseSlot);
+        QCOMPARE(savedAppearance.decorations().value("vaseSize").toInt(), 150);
+        QCOMPARE(savedAppearance.decorations().value("pumpkinOpacity").toInt(), 65);
         QCOMPARE(savedAppearance.decorations().value("clockColor").toInt(), 2);
         QCOMPARE(savedAppearance.decorations().value("clockSlot"), trophySlot);
         QCOMPARE(savedAppearance.decorations().value("trophySlot"), clockSlot);
@@ -1616,7 +1626,7 @@ private slots:
         QCOMPARE(upper->mapToScene(QPointF()), upperPosition);
         window->setProperty("currentPage", "dictionary");
         QTRY_VERIFY(moon->isVisible() && !books->isVisible());
-        for (const auto *name : {"shelfClock", "shelfTrophy"}) {
+        for (const auto *name : {"shelfClock", "shelfTrophy", "shelfVase", "shelfPumpkin"}) {
             auto *art = root->findChild<QQuickItem *>(name);
             QVERIFY(art && art->isVisible());
             QTRY_COMPARE(art->property("status").toInt(), 1);

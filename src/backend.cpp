@@ -4516,6 +4516,8 @@ void Backend::reloadAppearanceSettings()
     load("moon", "shelfMoon", 6, 80, true);
     load("trophy", "shelfTrophy", 4, 80);
     load("clock", "shelfClock", 1, 80);
+    load("vase", "shelfVase", 5, 80);
+    load("pumpkin", "shelfPumpkin", 7, 80);
     decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
     if (decorations != m_decorations) {
         m_decorations = decorations;
@@ -4585,7 +4587,9 @@ void Backend::setDecoration(const QString &key, int value)
             return;
         if (key != "moonSlot") {
             // Save the complete arrangement, including defaults resolved for older profiles.
-            for (const auto &other : {"bookSlot", "trophySlot", "clockSlot"}) {
+            for (const auto &other : m_decorations.keys()) {
+                if (other == "moonSlot" || !other.endsWith("Slot"))
+                    continue;
                 const int current = m_decorations.value(other).toInt();
                 if (key != other)
                     m_appearanceSettings.setValue(other, current == value ? m_decorations.value(key).toInt() : current);

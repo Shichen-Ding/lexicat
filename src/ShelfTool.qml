@@ -11,11 +11,15 @@ Popup {
     readonly property bool showMoon: preview || backend.decorations.shelfMoon
     readonly property bool showTrophy: preview || backend.decorations.shelfTrophy
     readonly property bool showClock: preview || backend.decorations.shelfClock
+    readonly property bool showVase: preview || backend.decorations.shelfVase
+    readonly property bool showPumpkin: preview || backend.decorations.shelfPumpkin
     readonly property var available: [
         {key: "book", label: qsTr("Books"), shown: showBooks},
         {key: "moon", label: qsTr("Star and moon"), shown: showMoon},
         {key: "trophy", label: qsTr("Trophy"), shown: showTrophy},
-        {key: "clock", label: qsTr("Alarm clock"), shown: showClock}
+        {key: "clock", label: qsTr("Alarm clock"), shown: showClock},
+        {key: "vase", label: qsTr("Eucalyptus vase"), shown: showVase},
+        {key: "pumpkin", label: qsTr("Carved pumpkin"), shown: showPumpkin}
     ].filter(item => item.shown)
     parent: Overlay.overlay
     modal: false

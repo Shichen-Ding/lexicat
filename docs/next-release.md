@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Decorate your shelves with books, a trophy, a hanging star and moon, or an alarm clock in four colours. Drag decorations to swap places.
+- **Decoration store** Choose from six shelf decorations, including a eucalyptus vase and a carved pumpkin. Drag decorations to swap places.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

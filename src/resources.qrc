@@ -12,6 +12,8 @@
         <file>ShelfDecoration.qml</file>
         <file>DecorationArt.qml</file>
         <file>icons/shelf-clock.svg</file>
+        <file>icons/shelf-vase.svg</file>
+        <file>icons/shelf-pumpkin.svg</file>
         <file>icons/shelf-trophy.svg</file>
         <file>ShelfDrag.qml</file>
         <file>icons/shelf-slot.svg</file>
