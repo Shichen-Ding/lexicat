@@ -10,7 +10,9 @@ A plane **takes off** from a runway. A career **takes off** after a big break. L
 
 ![Lexicon 0.1.12 — Wordbook showing “take off” with three examples under the first meaning and two under the second](screenshot.png)
 
-## Get Lexicat
+<a name="get-lexicat"></a>
+
+## <img src="docs/assets/get-lexicat.svg" width="40" height="40" align="absmiddle" alt=""> Get Lexicat
 
 Existing downloads still use the **Lexicon** name. Your Wordbook, settings and private sync repository stay in place.
 
