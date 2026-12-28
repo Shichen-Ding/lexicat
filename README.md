@@ -31,7 +31,9 @@ Windows and Arch Linux receive patch releases. macOS follows minor and major rel
 
 [Desktop v0.2.5 release notes](https://github.com/Shichen-Ding/lexicat/releases/tag/v0.2.5) · Check your installed version under **Settings → Updates**.
 
-## Save your first sentence
+<a name="save-your-first-sentence"></a>
+
+## <img src="docs/assets/save-your-first-sentence.svg" width="40" height="40" align="absmiddle" alt=""> Save your first sentence
 
 1. Open **Dictionary**, search for *take off* and choose the meaning that describes a plane leaving the ground.
 2. Select **+** by that definition, enter “The plane took off at dawn.” and choose **Save sentence**.
