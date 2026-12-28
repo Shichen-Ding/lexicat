@@ -1034,6 +1034,7 @@ ApplicationWindow {
             motionEnabled: navigationRail.motionEnabled
             chest: shelfChest
             onDraggingChanged: {
+                if (dragging && decoration === shelfChest) chestPicker.close()
                 if (dragging) shelfScene.activeDrag = this
                 else if (shelfScene.activeDrag === this) shelfScene.activeDrag = null
             }
@@ -1069,7 +1070,7 @@ ApplicationWindow {
         SceneDrag {
             id: chestPlacement
             decoration: shelfChest
-            onOpenRequested: chestPicker.open()
+            onOpenRequested: chestPicker.visible ? chestPicker.close() : chestPicker.open()
         }
         ChestPicker {
             id: chestPicker

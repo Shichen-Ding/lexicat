@@ -5,6 +5,7 @@ Item {
     id: placementLayer
     required property ShelfDecoration decoration
     required property bool motionEnabled
+    onMotionEnabledChanged: if (!motionEnabled && decoration?.kind === "vase") decoration.wiggleLeaves(false)
     required property ShelfDecoration chest
     signal storeRequested()
     signal openRequested()
@@ -106,14 +107,20 @@ Item {
         id: handle
         readonly property bool fan: placementLayer.decoration.kind === "fan"
         readonly property bool isChest: placementLayer.decoration === placementLayer.chest
-        activeFocusOnTab: fan || isChest
-        Accessible.ignored: !fan && !isChest
-        Accessible.role: isChest ? Accessible.Button : Accessible.CheckBox
-        Accessible.name: isChest ? qsTr("Chest") : qsTr("Fan power")
-        Accessible.checked: fan && backend.decorations.fanPower
+        readonly property bool pumpkin: placementLayer.decoration.kind === "pumpkin"
+        readonly property bool vase: placementLayer.decoration.kind === "vase"
+        readonly property bool interactive: fan || isChest || pumpkin || (vase && placementLayer.motionEnabled)
+        activeFocusOnTab: interactive
+        Accessible.ignored: !interactive
+        Accessible.role: fan || pumpkin ? Accessible.CheckBox : Accessible.Button
+        Accessible.name: isChest ? qsTr("Chest") : pumpkin ? qsTr("Carved pumpkin")
+            : vase ? qsTr("Eucalyptus vase") : qsTr("Fan power")
+        Accessible.checked: pumpkin ? backend.decorations.pumpkinLit : fan && backend.decorations.fanPower
         Accessible.onPressAction: activate()
         function activate() {
             if (isChest) placementLayer.openRequested()
+            else if (vase && placementLayer.motionEnabled) placementLayer.decoration.wiggleLeaves(true)
+            else if (pumpkin) backend.setDecoration("pumpkinLit", backend.decorations.pumpkinLit ? 0 : 1)
             else if (fan) backend.setDecoration("fanPower", backend.decorations.fanPower ? 0 : 1)
         }
         function step(direction) {
@@ -154,7 +161,7 @@ Item {
         onPositionChanged: mouse => { if (pressed) placementLayer.updatePointer(mouse) }
         onReleased: mouse => {
             if (!placementLayer.dragging) {
-                if ((fan || isChest) && contains(Qt.point(mouse.x, mouse.y))) {
+                if (interactive && contains(Qt.point(mouse.x, mouse.y))) {
                     if (fan) forceActiveFocus(Qt.MouseFocusReason)
                     activate()
                 }

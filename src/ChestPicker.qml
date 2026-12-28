@@ -19,7 +19,7 @@ Popup {
     padding: 10
     x: (parent.width - width) / 2
     y: -height - parent.height * 0.38 - 6
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
     onOpened: if (items.length) cells.itemAt(0).forceActiveFocus(Qt.TabFocusReason)
     Connections {
         target: picker.parent

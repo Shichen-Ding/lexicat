@@ -4547,6 +4547,7 @@ void Backend::reloadAppearanceSettings()
     load("chest", "shelfChest", 11, 50);
     decorations["showShelf1"] = m_appearanceSettings.value("showShelf1", true).toBool();
     decorations["showShelf2"] = m_appearanceSettings.value("showShelf2", true).toBool();
+    decorations["pumpkinLit"] = m_appearanceSettings.value("pumpkinLit", false).toBool();
     decorations["fanPower"] = m_appearanceSettings.value("fanPower", false).toBool();
     decorations["fanRight"] = m_appearanceSettings.value("fanRight", false).toBool();
     decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
@@ -4658,7 +4659,8 @@ void Backend::setDecoration(const QString &key, int value)
     if (key == "shelfChest" && !value)
         return;
     const bool toggle = key.startsWith("shelf");
-    if (toggle || key == "fanPower" || key == "fanRight" || key == "showShelf1" || key == "showShelf2") {
+    if (toggle || key == "fanPower" || key == "fanRight" || key == "pumpkinLit"
+        || key == "showShelf1" || key == "showShelf2") {
         if ((toggle && !m_booksUnlocked) || (value != 0 && value != 1))
             return;
         m_appearanceSettings.setValue(key, bool(value));

@@ -1801,6 +1801,11 @@ private slots:
         QVERIFY(!Backend(dir.path()).decorations().value("shelfMoon").toBool());
         QTest::mouseClick(window, Qt::LeftButton, {}, chestCenter());
         QTRY_VERIFY(picker->property("opened").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, {}, chestCenter());
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        QVERIFY(!chest->property("opened").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, {}, chestCenter());
+        QTRY_VERIFY(picker->property("opened").toBool());
         auto *takeMoon = visualChild(window->contentItem(), "takeOutshelfMoon");
         QVERIFY(takeMoon && takeMoon->isVisible());
         QVERIFY(!visualChild(window->contentItem(), "takeOutshelfChest"));
@@ -1898,6 +1903,35 @@ private slots:
         QVERIFY(fanHandle->hasActiveFocus());
         QTest::mouseDClick(window, Qt::LeftButton, {}, QPoint(410, 80));
         QVERIFY(!fanHandle->hasActiveFocus());
+
+        auto *pumpkin = root->findChild<QQuickItem *>("shelfPumpkin");
+        auto *vase = root->findChild<QQuickItem *>("shelfVase");
+        auto *pivot = vase->findChild<QObject *>("leafPivot");
+        QVERIFY(pivot);
+        const auto clickArt = [window](QQuickItem *art) {
+            QTest::mouseClick(window, Qt::LeftButton, {},
+                art->mapToScene(QPointF(art->width()/2, art->height()/2)).toPoint());
+        };
+        const auto vasePosition = vase->position();
+        clickArt(vase);
+        if (motion) {
+            QTRY_VERIFY(qAbs(pivot->property("angle").toReal()) > 1);
+            QTRY_COMPARE(pivot->property("angle").toReal(), 0.0);
+        }
+        QCOMPARE(vase->position(), vasePosition);
+        backend.setAnimationsEnabled(false);
+        clickArt(vase);
+        QTest::qWait(100);
+        QCOMPARE(pivot->property("angle").toReal(), 0.0);
+        dragDecoration(pumpkin, QPoint(410, 80));
+        QVERIFY(!backend.decorations().value("pumpkinLit").toBool());
+        clickArt(pumpkin);
+        QVERIFY(Backend(dir.path()).decorations().value("pumpkinLit").toBool());
+        auto *light = pumpkin->findChild<QQuickItem *>("pumpkinLight");
+        QVERIFY(light && light->isVisible());
+        QTRY_COMPARE(light->property("status").toInt(), 1);
+        clickArt(pumpkin);
+        QVERIFY(!backend.decorations().value("pumpkinLit").toBool());
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
         QVERIFY(!shelf->isVisible());

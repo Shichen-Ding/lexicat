@@ -23,6 +23,53 @@ Image {
         xScale: art.kind === "fan" && backend.decorations.fanRight ? -1 : 1
     }
 
+    function wiggleLeaves(enabled) {
+        leaves.item?.wiggle(enabled)
+    }
+
+    // The stems pivot behind the stationary ceramic rim.
+    Loader {
+        id: leaves
+        active: art.visible && art.kind === "vase"
+        anchors.fill: parent
+        z: -1
+        sourceComponent: Image {
+            objectName: "vaseLeaves"
+            source: "qrc:/icons/shelf-leaves.svg"
+            sourceSize: art.sourceSize
+            Accessible.ignored: true
+            function wiggle(enabled) {
+                if (enabled) sway.restart()
+                else { sway.stop(); pivot.angle = 0 }
+            }
+            transform: Rotation {
+                id: pivot
+                objectName: "leafPivot"
+                origin.x: art.width / 2
+                origin.y: art.height * 64 / 131
+            }
+            SequentialAnimation {
+                id: sway
+                NumberAnimation { target: pivot; property: "angle"; to: 12; duration: 90; easing.type: Easing.OutQuad }
+                NumberAnimation { target: pivot; property: "angle"; to: -9; duration: 140; easing.type: Easing.InOutSine }
+                NumberAnimation { target: pivot; property: "angle"; to: 5; duration: 125; easing.type: Easing.InOutSine }
+                NumberAnimation { target: pivot; property: "angle"; to: -2; duration: 110; easing.type: Easing.InOutSine }
+                NumberAnimation { target: pivot; property: "angle"; to: 0; duration: 95; easing.type: Easing.InOutSine }
+            }
+        }
+    }
+
+    Loader {
+        active: art.visible && art.kind === "pumpkin" && backend.decorations.pumpkinLit
+        anchors.fill: parent
+        sourceComponent: Image {
+            objectName: "pumpkinLight"
+            source: "qrc:/icons/shelf-pumpkin-light.svg"
+            sourceSize: art.sourceSize
+            Accessible.ignored: true
+        }
+    }
+
     // Rotate in the plane of the blades before projecting the face onto the case.
     Loader {
         active: art.visible && art.kind === "fan"

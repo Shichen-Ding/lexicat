@@ -13,6 +13,8 @@
         <file>DecorationArt.qml</file>
         <file>icons/shelf-clock.svg</file>
         <file>icons/shelf-vase.svg</file>
+        <file>icons/shelf-leaves.svg</file>
+        <file>icons/shelf-pumpkin-light.svg</file>
         <file>icons/shelf-pumpkin.svg</file>
         <file>icons/shelf-stack.svg</file>
         <file>icons/shelf-figure.svg</file>
