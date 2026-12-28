@@ -12,7 +12,7 @@ Pane {
     required property string body
     readonly property string emblem: ({
         "Meet Lexicat": "lexicon",
-        "Decoration store": "store",
+        "Collection": "store",
         "Interface languages": "dictionary",
         "Sentence timeline": "history",
         "Faster saves": "stopwatch",

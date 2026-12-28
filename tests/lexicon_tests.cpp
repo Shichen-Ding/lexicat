@@ -1647,8 +1647,23 @@ private slots:
         auto *bookSwitch = store->findChild<QQuickItem *>("storeBooks");
         QVERIFY(bookSwitch);
         QVERIFY(!bookSwitch->isEnabled());
+        auto *silhouette = store->findChild<QQuickItem *>("bookSilhouette");
+        auto *badge = store->findChild<QQuickItem *>("bookNewBadge");
+        QVERIFY(silhouette && silhouette->property("active").toBool());
+        QVERIFY(badge && !badge->isVisible());
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
         QTRY_VERIFY(bookSwitch->isEnabled());
+        QVERIFY(!silhouette->property("active").toBool());
+        QCOMPARE(backend.newDecorations().size(), 12);
+        QVERIFY(badge->isVisible());
+        auto customize = [store](const QString &kind) {
+            auto *edit = store->findChild<QQuickItem *>(kind + "Appearance");
+            return edit && QMetaObject::invokeMethod(edit, "click");
+        };
+        QVERIFY(customize("book"));
+        QVERIFY(!badge->isVisible());
+        QCOMPARE(backend.newDecorations().size(), 11);
+        QCOMPARE(Backend(dir.path()).newDecorations(), backend.newDecorations());
         const auto lowerPosition = board->mapToScene(QPointF());
         const auto upperPosition = upper->mapToScene(QPointF());
         QVERIFY(QMetaObject::invokeMethod(bookSwitch, "click"));
@@ -1744,12 +1759,14 @@ private slots:
         const auto clockSlot = backend.decorations().value("clockSlot");
         backend.setDecoration("clockSlot", trophySlot.toInt());
         QCOMPARE(backend.decorations().value("trophySlot"), clockSlot);
+        QVERIFY(customize("clock"));
         auto *rose = visualChild(store, "clockColor2");
         QVERIFY(rose && QMetaObject::invokeMethod(rose, "click"));
         QCOMPARE(backend.decorations().value("clockColor").toInt(), 2);
         backend.setDecoration("clockColor", 99);
         auto *fanToggle = store->findChild<QQuickItem *>("storeFan");
         QVERIFY(fanToggle && QMetaObject::invokeMethod(fanToggle, "click"));
+        QVERIFY(customize("fan"));
         auto *faceRight = visualChild(store, "fanRight");
         auto *faceLeft = visualChild(store, "fanLeft");
         QVERIFY(faceRight && faceLeft && faceRight->isVisible() && faceLeft->isVisible());

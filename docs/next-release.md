@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window. The sidebar has one fewer button.
-- **Decoration store** Drag decorations into the chest to put them away. Click the chest, choose an item, then pick an empty slot. The chest stays once added. Click hanging decorations to make them swing, the vase to wiggle its leaves or the pumpkin to light it up. With the fan off, click the pinwheel for a short spin. Save size and opacity defaults for each item. Each shelf keeps five evenly spaced slots. Recent shows only the rows that fit above your decorations as you resize.
+- **Collection** Browse decorations, discover how to unlock them and look for NEW on your latest finds. Adjust size and opacity, then drag items into the chest to put them away. Click the chest to place them again.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

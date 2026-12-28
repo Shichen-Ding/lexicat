@@ -44,19 +44,19 @@ The six floor targets share one pitch. Five use the side with more room. Standin
 
 ### Decoration state and inventory
 
-[backend.cpp](../src/backend.cpp) loads local `appearance.ini` values in `Backend::reloadAppearanceSettings()` and exposes them through `Backend.decorations`. The current collection shares the first saved word's `booksUnlocked` flag. The sidebar loads [DecorationStore.qml](../src/DecorationStore.qml) on demand. The store and floating tool share [DecorationAppearance.qml](../src/DecorationAppearance.qml).
+[backend.cpp](../src/backend.cpp) loads local `appearance.ini` values in `Backend::reloadAppearanceSettings()` and exposes them through `Backend.decorations`. The current collection shares the first saved word's `booksUnlocked` flag. Newly earned kinds are recorded in `newDecorations` in appearance.ini. Tapping a card, editing its appearance or toggling it clears that item’s NEW badge. Preview leaves badges alone. The sidebar loads [DecorationStore.qml](../src/DecorationStore.qml) on demand. Collection and the floating tool share [DecorationAppearance.qml](../src/DecorationAppearance.qml).
 
 - Each kind has an activation key such as `shelfBooks` and separate `bookSlot`, `bookSize` and `bookOpacity` keys. Sizes range from 25% to 150%. Opacity ranges from 0% to 100% and defaults to 60%.
 - **Set as default** saves the size and opacity together as a `QPoint` under the kind plus `Default`. **Reset** clears the slider overrides and uses that pair or the built-in values. Neither changes placement.
 - [ShelfDrag.qml](../src/ShelfDrag.qml) distinguishes clicks from drags using the platform drag threshold. A valid drop calls `setDecoration`, which swaps occupied slots within the same placement type. Inactive items retain slot assignments and can trade places with active items. An invalid drop leaves the layout unchanged.
 - The chest becomes permanent once enabled. It can still move. Approaching it with another item opens the lid. Releasing over the chest takes priority over a slot swap and turns the dragged item off. Moving away closes the lid.
-- Clicking the chest toggles [ChestPicker.qml](../src/ChestPicker.qml), a 4 × 3 sprite grid of inactive unlocked items from the shelf tool catalog. Selecting a sprite opens [ChestPlacement.qml](../src/ChestPlacement.qml). Only empty compatible slots on visible surfaces are offered. Choosing one saves the slot and activates the item. Escape or clicking away cancels placement. The store switches offer another way to retrieve items.
+- Clicking the chest toggles [ChestPicker.qml](../src/ChestPicker.qml), a 4 × 3 sprite grid of inactive unlocked items from the shelf tool catalog. Selecting a sprite opens [ChestPlacement.qml](../src/ChestPlacement.qml). Only empty compatible slots on visible surfaces are offered. Choosing one saves the slot and activates the item. Escape or clicking away cancels placement. The Collection switches offer another way to retrieve items.
 
 **Developer preview scope.** `NotebookView.previewDecorations` and `shelfScene.previewStored` temporarily override visibility in one window. Storing and retrieving items in preview leaves saved activation flags unchanged. Slot changes, including a destination chosen from the chest, still use the persistent backend setter. Use an isolated profile for layout tests.
 
 ### Decoration interactions
 
-[DecorationArt.qml](../src/DecorationArt.qml) shares the SVG artwork across the Dictionary, store, inventory and drag preview. [ShelfDrag.qml](../src/ShelfDrag.qml) handles pointer and keyboard activation. Respect the app's animation switch and system reduced-motion preference.
+[DecorationArt.qml](../src/DecorationArt.qml) shares the SVG artwork across the Dictionary, Collection, inventory and drag preview. [ShelfDrag.qml](../src/ShelfDrag.qml) handles pointer and keyboard activation. Respect the app's animation switch and system reduced-motion preference.
 
 | Object | Behaviour and state |
 | --- | --- |
@@ -72,7 +72,7 @@ The six floor targets share one pitch. Five use the side with more room. Standin
 
 1. Register the kind, toggle, initial slot and size in `Backend::reloadAppearanceSettings()`. Update `hangingSlot()` for hanging objects. Preserve existing saved assignments when resolving collisions.
 2. Add SVGs under [src/icons](../src/icons), register them in [resources.qrc](../src/resources.qrc) and set their design dimensions in `DecorationArt.qml`.
-3. Add the ornament and drag handler in `Main.qml`, the store card in `DecorationStore.qml` and the catalog entry in `ShelfTool.qml`. Add translated labels in [src/i18n](../src/i18n). Check inventory capacity before growing beyond 12 storable items.
+3. Add the ornament and drag handler in `Main.qml`, the Collection card in `DecorationStore.qml` and the catalog entry in `ShelfTool.qml`. Add translated labels in [src/i18n](../src/i18n). Check inventory capacity before growing beyond 12 storable items.
 4. Extend `idleDictionaryMascot` in [lexicon_tests.cpp](../tests/lexicon_tests.cpp). Check resize, hidden shelves, valid and invalid drops, chest retrieval and cancellation, keyboard access, reduced motion and saved state. Follow [AGENTS.md](../AGENTS.md) for release notes.
 
 ### Desktop icon

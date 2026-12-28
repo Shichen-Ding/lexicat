@@ -41,6 +41,7 @@ class Backend : public QObject {
     Q_PROPERTY(int pronunciationFormat READ pronunciationFormat WRITE setPronunciationFormat NOTIFY pronunciationFormatChanged)
     Q_PROPERTY(bool spoilersRevealed READ spoilersRevealed NOTIFY spoilersRevealedChanged)
     Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
+    Q_PROPERTY(QStringList newDecorations READ newDecorations NOTIFY newDecorationsChanged)
     Q_PROPERTY(bool booksUnlocked READ booksUnlocked NOTIFY booksUnlockedChanged)
     Q_PROPERTY(int shelfSlots READ shelfSlots CONSTANT)
     Q_PROPERTY(QVariantMap decorations READ decorations NOTIFY decorationsChanged)
@@ -177,6 +178,8 @@ public:
     Q_INVOKABLE void revealSpoilers();
     QString interfaceLanguage() const { return m_interfaceLanguage; }
     void setInterfaceLanguage(const QString &code);
+    QStringList newDecorations() const { return m_newDecorations; }
+    Q_INVOKABLE void acknowledgeDecoration(const QString &kind);
     bool booksUnlocked() const { return m_booksUnlocked; }
     Q_INVOKABLE bool canStandOnFloor(const QString &kind) const;
     Q_INVOKABLE int decorationSlotCount(const QString &kind) const;
@@ -339,6 +342,7 @@ signals:
     void pronunciationEstimateFailed(const QString &word, const QString &error);
     void spoilersRevealedChanged();
     void interfaceLanguageChanged();
+    void newDecorationsChanged();
     void booksUnlockedChanged();
     void decorationsChanged();
     void shelfPositionChanged();
@@ -507,6 +511,7 @@ private:
     int m_fontSizePercent = 100;
     bool m_spoilersRevealed = false;
     QString m_interfaceLanguage;
+    QStringList m_newDecorations;
     bool m_booksUnlocked = false;
     QVariantMap m_decorations;
     QPoint m_shelfPosition{100, 82};

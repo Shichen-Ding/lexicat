@@ -700,6 +700,7 @@ ApplicationWindow {
                             && practiceStatus.notify
                         readonly property bool isDashboard: modelData.page === "dashboard"
                         readonly property bool notify: hasNewPractice || (isDashboard && backend.calendarNotice)
+                            || (modelData.page === "store" && backend.newDecorations.length > 0 && !notebook.previewDecorations)
                         property real lift: 0
                         // Opposite padding offsets move only the icon, keeping its hit area fixed.
                         topPadding: 6 - lift
