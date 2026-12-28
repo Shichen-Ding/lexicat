@@ -1037,6 +1037,7 @@ ApplicationWindow {
             Ornament { id: shelfVase; kind: "vase"; toggle: "shelfVase"; moving: vasePlacement.dragging }
             Ornament { id: shelfPumpkin; kind: "pumpkin"; toggle: "shelfPumpkin"; moving: pumpkinPlacement.dragging }
             Ornament { id: shelfSnowman; kind: "snowman"; toggle: "shelfSnowman"; moving: snowmanPlacement.dragging }
+            Ornament { id: shelfBookworm; kind: "bookworm"; toggle: "shelfBookworm"; moving: bookwormPlacement.dragging }
             Ornament { id: shelfStack; kind: "stack"; toggle: "shelfStack"; moving: stackPlacement.dragging }
             Ornament { id: shelfFigure; kind: "figure"; toggle: "shelfFigure"; moving: figurePlacement.dragging }
             HangingOrnament {
@@ -1122,6 +1123,7 @@ ApplicationWindow {
         SceneDrag { id: vasePlacement; decoration: shelfVase }
         SceneDrag { id: pumpkinPlacement; decoration: shelfPumpkin }
         SceneDrag { id: snowmanPlacement; decoration: shelfSnowman }
+        SceneDrag { id: bookwormPlacement; decoration: shelfBookworm }
         SceneDrag { id: stackPlacement; decoration: shelfStack }
         SceneDrag { id: figurePlacement; decoration: shelfFigure }
         SceneDrag { id: charmPlacement; decoration: shelfCharm; onSwingRequested: shelfCharm.nudge() }

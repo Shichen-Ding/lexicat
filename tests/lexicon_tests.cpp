@@ -1310,6 +1310,44 @@ private slots:
         QVERIFY(reopened.decorations().value("shelfBooks").toBool());
     }
 
+    void sentenceDecorationMilestone_data()
+    {
+        QTest::addColumn<int>("goal");
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("toggle");
+        QTest::newRow("stack") << 200 << QString("stack") << QString("shelfStack");
+        QTest::newRow("bookworm") << 777 << QString("bookworm") << QString("shelfBookworm");
+    }
+
+    void sentenceDecorationMilestone()
+    {
+        QFETCH(int, goal);
+        QFETCH(QString, kind);
+        QFETCH(QString, toggle);
+        QTemporaryDir dir;
+        QJsonArray sentences;
+        for (int i = 1; i < goal; ++i)
+            sentences.append(QString("Example %1.").arg(i));
+        const QJsonObject sense{{"partOfSpeech", "noun"}, {"definition", "Tree"}, {"sentences", sentences}};
+        const QJsonObject entry{{"word", "elm"}, {"senses", QJsonArray{sense}}};
+        write(dir.filePath("notebook.json"), QJsonDocument(QJsonArray{entry}).toJson());
+        {
+            Backend backend(dir.path());
+            QCOMPARE(backend.sentenceTotal(), goal - 1);
+            QVERIFY(backend.booksUnlocked());
+            QVERIFY(!backend.unlockedDecorations().contains(toggle));
+            QVERIFY(backend.saveSentence("oak", "noun", "Tree", "An oak."));
+            QCOMPARE(backend.newDecorations().count(kind), 1);
+            backend.acknowledgeDecoration(kind);
+            backend.setDecoration(toggle, 1);
+            QVERIFY(backend.deleteNotebookWord("elm"));
+        }
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.sentenceTotal(), 1);
+        QVERIFY(reopened.decorations().value(toggle).toBool());
+        QVERIFY(!reopened.newDecorations().contains(kind));
+    }
+
     void idleDictionaryMascot()
     {
         QTemporaryDir dir;
@@ -1775,12 +1813,12 @@ private slots:
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
         QVERIFY(backend.collectionUnlocked());
         QVERIFY(!backend.booksUnlocked());
-        QCOMPARE(backend.newDecorations().size(), 8);
+        QCOMPARE(backend.newDecorations().size(), 7);
         auto *vaseHint = store->findChild<QQuickItem *>("vaseDescription");
         QVERIFY(vaseHint);
         QCOMPARE(vaseHint->property("text").toString(), QString("Open Lexicat when the flowers bloom."));
         backend.recordLaunch(QDateTime(QDate(2026, 5, 31), QTime(21, 59)));
-        QCOMPARE(backend.newDecorations().size(), 9);
+        QCOMPARE(backend.newDecorations().size(), 8);
         QVERIFY(!backend.newDecorations().contains("chest"));
         QVERIFY(!backend.newDecorations().contains("book"));
         auto *progress = store->findChild<QQuickItem *>("booksProgress");
@@ -1789,6 +1827,14 @@ private slots:
         for (int i = 2; i <= 29; ++i)
             QVERIFY(backend.saveSentence("oak", "noun", "A tree", QString("Oak %1.").arg(i)));
         QCOMPARE(progress->property("progress").toInt(), 29);
+        auto *stackProgress = store->findChild<QQuickItem *>("stackProgress");
+        QVERIFY(stackProgress);
+        QCOMPARE(stackProgress->property("goal").toInt(), 200);
+        QCOMPARE(stackProgress->property("progress").toInt(), 29);
+        auto *wormProgress = store->findChild<QQuickItem *>("bookwormProgress");
+        QVERIFY(wormProgress);
+        QCOMPARE(wormProgress->property("goal").toInt(), 777);
+        QCOMPARE(wormProgress->property("progress").toInt(), 29);
         backend.setDecoration("shelfBooks", 1);
         QVERIFY(!backend.decorations().value("shelfBooks").toBool());
         QVERIFY(!bookArt->isVisible());
@@ -1799,7 +1845,7 @@ private slots:
         QCOMPARE(bookTitle->property("text").toString(), QString("Books"));
         QCOMPARE(trophyTitle->property("text").toString(), QString("Trophy"));
         QCOMPARE(hint->property("horizontalAlignment").toInt(), int(Qt::AlignLeft));
-        QCOMPARE(backend.newDecorations().size(), 11);
+        QCOMPARE(backend.newDecorations().size(), 10);
         QVERIFY(badge->isVisible());
         auto customize = [store](const QString &kind) {
             auto *edit = store->findChild<QQuickItem *>(kind + "Appearance");
@@ -1807,7 +1853,7 @@ private slots:
         };
         QVERIFY(customize("book"));
         QVERIFY(!badge->isVisible());
-        QCOMPARE(backend.newDecorations().size(), 10);
+        QCOMPARE(backend.newDecorations().size(), 9);
         QCOMPARE(Backend(dir.path()).newDecorations(), backend.newDecorations());
         auto *condition = store->findChild<QQuickItem *>("figureCondition");
         QVERIFY(condition && condition->isVisible());
@@ -1877,6 +1923,10 @@ private slots:
         QCOMPARE(board->mapToScene(QPointF()), lowerPosition);
         QCOMPARE(upper->mapToScene(QPointF()), upperPosition);
         QCOMPARE(board->opacity(), 0.28);
+        // Simulate a previously earned stack for the placement and slot swap checks.
+        QSettings earned(dir.filePath("appearance.ini"), QSettings::IniFormat);
+        earned.setValue("stackUnlocked", true);
+        earned.sync();
         backend.setDecoration("shelfMoon", 1);
         QTRY_VERIFY(backend.decorations().value("shelfMoon").toBool());
         backend.setDecoration("moonSize", 75);

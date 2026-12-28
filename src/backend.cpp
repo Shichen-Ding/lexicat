@@ -4352,12 +4352,16 @@ void Backend::setSavedRecords(const QVariantList &records, const QVariantList &p
         }
         m_searchText = {};
         m_notebook = notebook;
-        m_booksProgress = qMin(sentenceTotal, booksGoal());
+        m_sentenceTotal = sentenceTotal;
         QStringList milestones;
         if (!m_collectionUnlocked && !m_notebook.isEmpty())
             milestones.append("booksUnlocked");
-        if (!m_booksUnlocked && m_booksProgress == booksGoal())
+        if (!m_booksUnlocked && sentenceTotal >= booksGoal())
             milestones.append("booksSentenceGoalMet");
+        if (sentenceTotal >= stackGoal() && !m_unlockedDecorations.contains("shelfStack"))
+            milestones.append("stackUnlocked");
+        if (sentenceTotal >= bookwormGoal() && !m_unlockedDecorations.contains("shelfBookworm"))
+            milestones.append("bookwormUnlocked");
         if (hasGold && !m_unlockedDecorations.contains("shelfTrophy"))
             milestones.append("trophyUnlocked");
         grantDecorations(milestones);
@@ -4466,7 +4470,8 @@ static QString decorationMilestone(const QString &kind)
     if (kind == "chest") return {}; // Always available.
     if (kind == "book") return "booksSentenceGoalMet";
     if (kind == "moon" || kind == "fan" || kind == "vase"
-        || kind == "snowman" || kind == "figure" || kind == "trophy")
+        || kind == "snowman" || kind == "stack" || kind == "bookworm"
+        || kind == "figure" || kind == "trophy")
         return kind + "Unlocked";
     return "booksUnlocked"; // Legacy first-word milestone.
 }
@@ -4629,6 +4634,7 @@ void Backend::reloadAppearanceSettings()
     load("fan", "shelfFan", 9, 70);
     load("chest", "shelfChest", 11, 50);
     load("snowman", "shelfSnowman", 8);
+    load("bookworm", "shelfBookworm", 10);
     decorations["showShelf1"] = m_appearanceSettings.value("showShelf1", true).toBool();
     decorations["showShelf2"] = m_appearanceSettings.value("showShelf2", true).toBool();
     decorations["pumpkinLit"] = m_appearanceSettings.value("pumpkinLit", false).toBool();

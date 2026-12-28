@@ -47,6 +47,9 @@ class Backend : public QObject {
     Q_PROPERTY(QStringList newDecorations READ newDecorations NOTIFY newDecorationsChanged)
     Q_PROPERTY(bool collectionUnlocked READ collectionUnlocked NOTIFY collectionUnlockedChanged)
     Q_PROPERTY(int booksGoal READ booksGoal CONSTANT)
+    Q_PROPERTY(int stackGoal READ stackGoal CONSTANT)
+    Q_PROPERTY(int bookwormGoal READ bookwormGoal CONSTANT)
+    Q_PROPERTY(int sentenceTotal READ sentenceTotal NOTIFY notebookChanged)
     Q_PROPERTY(int booksProgress READ booksProgress NOTIFY notebookChanged)
     Q_PROPERTY(bool booksUnlocked READ booksUnlocked NOTIFY booksUnlockedChanged)
     Q_PROPERTY(int shelfSlots READ shelfSlots CONSTANT)
@@ -192,7 +195,10 @@ public:
     Q_INVOKABLE void acknowledgeDecoration(const QString &kind);
     bool collectionUnlocked() const { return m_collectionUnlocked; }
     int booksGoal() const { return 30; }
-    int booksProgress() const { return m_booksUnlocked ? booksGoal() : m_booksProgress; }
+    int stackGoal() const { return 200; }
+    int bookwormGoal() const { return 777; }
+    int sentenceTotal() const { return m_sentenceTotal; }
+    int booksProgress() const { return m_booksUnlocked ? booksGoal() : qMin(m_sentenceTotal, booksGoal()); }
     bool booksUnlocked() const { return m_booksUnlocked; }
     Q_INVOKABLE bool canStandOnFloor(const QString &kind) const;
     Q_INVOKABLE int decorationSlotCount(const QString &kind) const;
@@ -529,7 +535,7 @@ private:
     QStringList m_unlockedDecorations;
     QStringList m_newDecorations;
     bool m_collectionUnlocked = false;
-    int m_booksProgress = 0;
+    int m_sentenceTotal = 0;
     bool m_booksUnlocked = false;
     QVariantMap m_decorations;
     QPoint m_shelfPosition{100, 82};
