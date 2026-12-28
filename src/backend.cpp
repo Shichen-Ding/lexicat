@@ -4454,6 +4454,11 @@ static bool hangingSlot(const QString &key)
     return key == "moonSlot" || key == "charmSlot";
 }
 
+bool Backend::canStandOnFloor(const QString &kind) const
+{
+    return !hangingSlot(kind + "Slot");
+}
+
 void Backend::reloadAppearanceSettings()
 {
     m_appearanceSettings.sync();
@@ -4505,12 +4510,13 @@ void Backend::reloadAppearanceSettings()
         decorations[toggle] = unlocked && m_appearanceSettings.value(toggle).toBool();
         const auto slotKey = prefix + "Slot";
         int saved = m_appearanceSettings.value(slotKey, slot).toInt();
-        if (saved < 0 || saved >= 2 * shelfSlots())
+        const int capacity = (canStandOnFloor(prefix) ? 3 : 2) * shelfSlots();
+        if (saved < 0 || saved >= capacity)
             saved = slot;
         // Resolve older profiles first, independently on each side of the boards.
         auto &occupied = hangingSlot(slotKey) ? hangingSlots : topSlots;
-        for (int i = 0; i < 2 * shelfSlots() && occupied.contains(saved); ++i)
-            saved = (saved + 1) % (2 * shelfSlots());
+        for (int i = 0; i < capacity && occupied.contains(saved); ++i)
+            saved = (saved + 1) % capacity;
         occupied.insert(saved);
         decorations[slotKey] = saved;
         decorations[prefix + "Size"] = qBound(25, m_appearanceSettings.value(prefix + "Size", size).toInt(), 150);
@@ -4622,7 +4628,7 @@ void Backend::setDecoration(const QString &key, int value)
             return;
         m_appearanceSettings.setValue(key, bool(value));
     } else if (key.endsWith("Slot")) {
-        if (value < 0 || value >= 2 * shelfSlots())
+        if (value < 0 || value >= (hangingSlot(key) ? 2 : 3) * shelfSlots())
             return;
         // Keep resolved defaults stable when swapping an occupied slot.
         for (const auto &other : m_decorations.keys()) {

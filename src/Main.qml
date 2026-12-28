@@ -929,11 +929,27 @@ ApplicationWindow {
                 || vasePlacement.dragging || pumpkinPlacement.dragging
                 || stackPlacement.dragging || figurePlacement.dragging || charmPlacement.dragging
                 || pinwheelPlacement.dragging || fanPlacement.dragging
+            // Reserve the larger free stretch beside Lexicat. Only the guides paint a floor.
+            Item {
+                id: floorArea
+                objectName: "dictionaryFloor"
+                readonly property real leftRoom: Math.max(0, mascot.x - parent.x - 6)
+                readonly property real rightRoom: Math.max(0, parent.width - (mascot.x - parent.x) - mascot.width - 6)
+                width: Math.min(Math.max(leftRoom, rightRoom), backend.shelfSlots * 80 * mascot.width / 155)
+                x: leftRoom >= rightRoom ? leftRoom - width : parent.width - rightRoom
+                y: parent.height
+                readonly property real boardTop: y
+                readonly property real pitch: width / backend.shelfSlots
+                readonly property real artScale: Math.min(mascot.width / 155, pitch / 80)
+                function slotCenter(index, itemWidth, targeting = false) {
+                    return x + (Slots.column(index) + 0.5) * pitch
+                }
+            }
             component Ornament: ShelfDecoration {
                 required property bool moving
                 required property string toggle
                 objectName: toggle
-                shelf: Slots.upper(slot) ? upperShelf : primaryShelf
+                shelf: Slots.isFloor(slot) ? floorArea : Slots.upper(slot) ? upperShelf : primaryShelf
                 visible: notebook.previewDecorations || backend.decorations[toggle]
                 opacity: moving ? 0 : alphaPercent / 100
             }
@@ -962,6 +978,7 @@ ApplicationWindow {
             z: shelfTool.visible || dragging ? 4 : 0.5
             first: primaryShelf
             second: upperShelf
+            floorBoard: floorArea
             showTargets: shelfTool.visible && !shelfScene.dragging
                          && shelfTool.selectedKind === decoration.kind
             onPressCheck: mouse => {

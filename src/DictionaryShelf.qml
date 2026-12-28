@@ -21,6 +21,7 @@ Item {
     readonly property real spaceBelow: Math.max(0, parent.height + parent.anchors.bottomMargin - boardBottom)
     readonly property real boardWidth: width * 270 / 290
     required property bool expanded
+    readonly property real artScale: width * (expanded ? 0.8 : 1) / 290
     readonly property real pitch: boardWidth / backend.shelfSlots
     function slotCenter(index, itemWidth, targeting = false) {
         const count = expanded || targeting || index >= 8 ? backend.shelfSlots : 4

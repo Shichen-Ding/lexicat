@@ -94,6 +94,12 @@ ColumnLayout {
 
     SlotRow { number: 1; label: qsTr("Shelf 1"); objectName: controls.prefix + "Slots1" }
     SlotRow { number: 2; label: qsTr("Shelf 2"); objectName: controls.prefix + "Slots2" }
+    SlotRow {
+        number: 3
+        label: qsTr("Floor")
+        objectName: controls.prefix + "Slots3"
+        visible: backend.canStandOnFloor(controls.prefix)
+    }
 
     component Adjustment: RowLayout {
         required property string label

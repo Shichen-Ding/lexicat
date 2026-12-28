@@ -4,6 +4,7 @@ import "ShelfSlots.js" as Slots
 Item {
     id: placementLayer
     required property ShelfDecoration decoration
+    required property Item floorBoard
     required property DictionaryShelf first
     required property DictionaryShelf second
     required property bool showTargets
@@ -36,11 +37,13 @@ Item {
 
     Repeater {
         id: targets
-        model: placementLayer.visible && (placementLayer.dragging || placementLayer.showTargets) ? backend.shelfSlots * 2 : 0
+        model: placementLayer.visible && (placementLayer.dragging || placementLayer.showTargets)
+            ? backend.shelfSlots * (placementLayer.decoration.hanging ? 2 : 3) : 0
         Image {
             required property int index
             readonly property int slot: Slots.id(Math.floor(index / backend.shelfSlots), index % backend.shelfSlots)
-            readonly property DictionaryShelf board: Slots.upper(slot) ? placementLayer.second : placementLayer.first
+            readonly property Item board: Slots.isFloor(slot) ? placementLayer.floorBoard
+                : Slots.upper(slot) ? placementLayer.second : placementLayer.first
             visible: placementLayer.dragging || slot !== placementLayer.decoration.slot
             width: Math.min(board.pitch, board.width * 64 / 290,
                             placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)

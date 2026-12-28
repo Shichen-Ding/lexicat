@@ -57,7 +57,7 @@ ColumnLayout {
             SettingsCaption {
                 id: description
                 text: store.preview ? qsTr("Previewing all decorations. Your collection is unchanged.")
-                    : backend.booksUnlocked ? (art.hanging ? qsTr("Hang beneath a shelf.") : qsTr("Show on the Dictionary shelf."))
+                    : backend.booksUnlocked ? (art.hanging ? qsTr("Hang beneath a shelf.") : qsTr("Place on a shelf or the floor."))
                     : qsTr("Save your first word in Wordbook to unlock.")
             }
         }

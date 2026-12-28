@@ -1425,6 +1425,17 @@ private slots:
         QCOMPARE(upper->property("expanded").toBool(), true);
         dragDecoration(fan, QPoint(410, 80));
         QVERIFY(!backend.decorations().value("fanPower").toBool());
+        auto *floorArea = root->findChild<QQuickItem *>("dictionaryFloor");
+        QVERIFY(floorArea && floorArea->width() > 0);
+        const auto floorTarget = floorArea->mapToScene(QPointF(floorArea->width() / 10, -20)).toPoint();
+        dragDecoration(books, floorTarget);
+        QCOMPARE(backend.decorations().value("bookSlot").toInt(), 10);
+        QCOMPARE(books->y() + books->height(), floorArea->y());
+        for (const auto key : {"moonSlot", "charmSlot"}) {
+            const auto before = backend.decorations().value(key);
+            backend.setDecoration(key, 10);
+            QCOMPARE(backend.decorations().value(key), before);
+        }
         dragDecoration(books, upper->mapToScene(QPointF(199, -30)).toPoint());
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 7);
         dragDecoration(books, QPoint(410, 80));
@@ -1569,8 +1580,15 @@ private slots:
                 QCOMPARE(books->x() + books->width() / 2, upper->x() + 10 + (i + 0.5) * 67.5);
             QCOMPARE(books->y() + books->height(), upper->y() + 2);
         }
-        backend.setDecoration("bookSlot", 10);
+        backend.setDecoration("bookSlot", 15);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 9);
+        auto *floorRow = store->findChild<QQuickItem *>("bookSlots3");
+        QVERIFY(floorRow && floorRow->isVisible());
+        for (auto *item : floorRow->childItems())
+            if (item->objectName() == "bookSlot14")
+                QVERIFY(QMetaObject::invokeMethod(item, "click"));
+        QCOMPARE(backend.decorations().value("bookSlot").toInt(), 14);
+        QCOMPARE(Backend(dir.path()).decorations().value("bookSlot").toInt(), 14);
         backend.setDecoration("bookSlot", 7);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 7);
         const auto baseline = books->y() + books->height();
