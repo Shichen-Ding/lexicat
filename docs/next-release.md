@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window. The sidebar has one fewer button.
-- **Collection** Browse decorations, discover how to unlock them and look for NEW on your latest finds. Adjust size and opacity, then drag items into the chest to put them away. Click the chest to place them again. Aim the fan at the pinwheel to keep it spinning.
+- **Collection** Browse up to three decorations per row, see how to unlock them and look for NEW on your latest finds. Adjust size and opacity, then drag items into the chest to put them away. Click the chest to place them again. Aim the fan at the pinwheel to keep it spinning.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

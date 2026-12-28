@@ -1639,11 +1639,13 @@ private slots:
         QVERIFY(store && store->isVisible() && !shelf->isVisible());
         auto *grid = store->findChild<QQuickItem *>("decorationGrid");
         QVERIFY(grid);
+        QTRY_COMPARE(grid->property("columns").toInt(), 3);
+        window->resize(600, 600);
         QTRY_COMPARE(grid->property("columns").toInt(), 2);
         window->resize(340, 480);
         QTRY_COMPARE(grid->property("columns").toInt(), 1);
         window->resize(820, 680);
-        QTRY_COMPARE(grid->property("columns").toInt(), 2);
+        QTRY_COMPARE(grid->property("columns").toInt(), 3);
         auto *bookSwitch = store->findChild<QQuickItem *>("storeBooks");
         QVERIFY(bookSwitch);
         QVERIFY(!bookSwitch->isEnabled());

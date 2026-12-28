@@ -9,7 +9,7 @@ ColumnLayout {
     id: store
     objectName: "decorationStore"
     required property bool preview
-    spacing: 18
+    spacing: 12
 
     PageHeading {
         Layout.fillWidth: true
@@ -37,11 +37,11 @@ ColumnLayout {
         required property string suffix
         readonly property string toggle: "shelf" + suffix
         Layout.minimumWidth: 0
-        Layout.preferredWidth: 320
+        Layout.preferredWidth: 220
         Layout.fillHeight: true
-        padding: 12
+        padding: 10
         contentItem: ColumnLayout {
-            spacing: 8
+            spacing: 4
             RowLayout {
                 Layout.fillWidth: true
                 SettingsCaption {
@@ -68,13 +68,13 @@ ColumnLayout {
             }
             Item {
                 Layout.fillWidth: true
-                implicitHeight: edit.checked ? Math.max(110, art.designHeight * 1.5) : 104
+                implicitHeight: edit.checked ? Math.max(110, art.designHeight * 1.5) : 64
                 DecorationArt {
                     id: art
                     kind: card.kind
                     visible: card.unlocked
                     anchors.centerIn: parent
-                    width: Math.min(parent.width, designWidth * (edit.checked ? percent / 100 : 96 / designHeight))
+                    width: Math.min(parent.width, designWidth * (edit.checked ? percent / 100 : 60 / designHeight))
                     height: width * designHeight / designWidth
                     opacity: edit.checked ? alphaPercent / 100 : 1
                 }
@@ -168,9 +168,10 @@ ColumnLayout {
     GridLayout {
         objectName: "decorationGrid"
         Layout.fillWidth: true
-        columns: store.width >= 640 ? 2 : 1
-        columnSpacing: 16
-        rowSpacing: 16
+        readonly property int cardWidth: Math.max(220, Typography.scaled(220, backend.fontSizePercent, Window.window))
+        columns: Math.max(1, Math.floor((store.width + columnSpacing) / (cardWidth + columnSpacing)))
+        columnSpacing: 10
+        rowSpacing: 10
         DecorationCard { kind: "book"; suffix: "Books"; label: qsTr("Books"); story: qsTr("A few old friends. One still has a bookmark where you fell asleep.") }
         DecorationCard { kind: "moon"; suffix: "Moon"; label: qsTr("Star and moon"); story: qsTr("A pocketful of night sky. Give the strings a tap and watch them sway.") }
         DecorationCard { kind: "trophy"; suffix: "Trophy"; label: qsTr("Trophy"); story: qsTr("Awarded for looking up the same word one more time.") }
