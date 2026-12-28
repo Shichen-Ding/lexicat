@@ -1,9 +1,15 @@
 .pragma library
 
-// IDs 0–3 and 4–7 are saved in existing profiles. Append the two new end slots.
-function id(row, column) {
-    if (row === 2) return 10 + column
-    return column === 4 ? 8 + row : row * 4 + column
+// Preserve saved IDs while traversing the boards in visual order.
+const boardIds = [0, 1, 2, 3, 8, 4, 5, 6, 7, 9]
+
+function id(index) {
+    return index < boardIds.length ? boardIds[index] : index
+}
+
+function adjacent(slot, step, count) {
+    const index = isFloor(slot) ? slot : boardIds.indexOf(slot)
+    return id((index + step + count) % count)
 }
 
 function upper(slot) {

@@ -179,6 +179,7 @@ public:
     void setInterfaceLanguage(const QString &code);
     bool booksUnlocked() const { return m_booksUnlocked; }
     Q_INVOKABLE bool canStandOnFloor(const QString &kind) const;
+    Q_INVOKABLE int decorationSlotCount(const QString &kind) const;
     int shelfSlots() const { return 5; }
     QVariantMap decorations() const { return m_decorations; }
     Q_INVOKABLE void setDecoration(const QString &key, int value);

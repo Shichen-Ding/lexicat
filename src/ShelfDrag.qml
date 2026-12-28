@@ -27,7 +27,7 @@ Item {
             const dx = Math.abs(pointer.x - target.x - target.width / 2)
             const dy = Math.abs(pointer.y - target.y - target.height / 2)
             const distance = dx * dx + dy * dy
-            if (dx <= target.board.pitch / 2 && dy <= target.height / 2 + 6 && distance < best) {
+            if (dx <= target.hitWidth / 2 && dy <= target.height / 2 + 6 && distance < best) {
                 best = distance
                 nearest = target.slot
             }
@@ -38,14 +38,15 @@ Item {
     Repeater {
         id: targets
         model: placementLayer.visible && (placementLayer.dragging || placementLayer.showTargets)
-            ? backend.shelfSlots * (placementLayer.decoration.hanging ? 2 : 3) : 0
+            ? backend.decorationSlotCount(placementLayer.decoration.kind) : 0
         Image {
             required property int index
-            readonly property int slot: Slots.id(Math.floor(index / backend.shelfSlots), index % backend.shelfSlots)
+            readonly property int slot: Slots.id(index)
             readonly property Item board: Slots.isFloor(slot) ? placementLayer.floorBoard
                 : Slots.upper(slot) ? placementLayer.second : placementLayer.first
             visible: placementLayer.dragging || slot !== placementLayer.decoration.slot
-            width: Math.min(board.pitch, board.width * 64 / 290,
+            readonly property real hitWidth: slot === 15 ? board.extraWidth : board.pitch
+            width: Math.min(hitWidth, board.width * 64 / 290,
                             placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)
             height: width
             x: board.slotCenter(slot, width, true) - width / 2

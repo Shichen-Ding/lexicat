@@ -933,8 +933,13 @@ ApplicationWindow {
             Item {
                 id: floorArea
                 objectName: "dictionaryFloor"
+                // The sixth slot sits just beyond the mascot. Reserve it only while arranging or in use.
+                readonly property real extraWidth: Math.min(80 * mascot.width / 155,
+                    Math.max(0, parent.width - mascot.width - 12) / (backend.shelfSlots + 1))
+                readonly property bool extended: shelfScene.dragging || shelfTool.visible || shelfScene.usesEndSlot(15)
+                readonly property real extraLeft: mascot.x - parent.x + mascot.width + 6
                 readonly property real leftRoom: Math.max(0, mascot.x - parent.x - 6)
-                readonly property real rightRoom: Math.max(0, parent.width - (mascot.x - parent.x) - mascot.width - 6)
+                readonly property real rightRoom: Math.max(0, parent.width - extraLeft - (extended ? extraWidth : 0))
                 width: Math.min(Math.max(leftRoom, rightRoom), backend.shelfSlots * 80 * mascot.width / 155)
                 x: leftRoom >= rightRoom ? leftRoom - width : parent.width - rightRoom
                 y: parent.height
@@ -942,6 +947,7 @@ ApplicationWindow {
                 readonly property real pitch: width / backend.shelfSlots
                 readonly property real artScale: Math.min(mascot.width / 155, pitch / 80)
                 function slotCenter(index, itemWidth, targeting = false) {
+                    if (index === 15) return extraLeft + extraWidth / 2
                     return x + (Slots.column(index) + 0.5) * pitch
                 }
             }
@@ -1023,7 +1029,8 @@ ApplicationWindow {
             width: Math.min(155, preferredWidth, availableWidth, win.height / 4)
             height: width * 115 / 155
             anchors.left: navigationRail.right
-            anchors.leftMargin: Math.round((availableWidth - width) * backend.mascotPosition / 100)
+            anchors.leftMargin: Math.min(Math.round((availableWidth - width) * backend.mascotPosition / 100),
+                Math.max(0, availableWidth - width - (floorArea.extended ? floorArea.extraWidth + 6 : 0)))
             anchors.bottom: parent.bottom
             // The SVG includes about 8% transparent space below the book.
             anchors.bottomMargin: 14 - Math.round(height * 0.08)

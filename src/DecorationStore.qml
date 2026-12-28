@@ -1,4 +1,5 @@
 import QtQuick
+import "ShelfSlots.js" as Slots
 import QtQuick.Controls
 import QtQuick.Layouts
 import "Typography.js" as Typography
@@ -47,7 +48,20 @@ ColumnLayout {
                 enabled: !store.preview && backend.booksUnlocked
                 checked: store.preview || backend.decorations[card.toggle]
                 onToggled: backend.setDecoration(card.toggle, checked ? 1 : 0)
-                Accessible.description: description.text
+                // Keep placement keyboard-accessible without permanent slot controls.
+                readonly property int slot: backend.decorations[card.kind + "Slot"]
+                readonly property string placement: (Slots.isFloor(slot) ? qsTr("Floor")
+                    : Slots.upper(slot) ? qsTr("Shelf 2") : qsTr("Shelf 1"))
+                    + " · " + qsTr("Slot %1").arg(Slots.column(slot) + 1)
+                Accessible.description: checked ? description.text + " " + placement : description.text
+                ToolTip.visible: visualFocus && checked
+                ToolTip.text: "←  " + placement + "  →"
+                function moveSlot(step) {
+                    backend.setDecoration(card.kind + "Slot",
+                        Slots.adjacent(slot, step, backend.decorationSlotCount(card.kind)))
+                }
+                Keys.onLeftPressed: event => { if (checked) moveSlot(-1); else event.accepted = false }
+                Keys.onRightPressed: event => { if (checked) moveSlot(1); else event.accepted = false }
             }
             DecorationAppearance {
                 prefix: card.kind

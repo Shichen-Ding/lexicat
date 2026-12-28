@@ -1412,6 +1412,7 @@ private slots:
         QTRY_VERIFY(tool->property("opened").toBool());
         QTRY_VERIFY(!settings->property("visible").toBool());
         QVERIFY(!tool->property("dim").toBool());
+        const auto arrangingPosition = cat->mapToScene(QPointF());
         const auto dragDecoration = [&](QQuickItem *item, QPoint end) {
             const auto start = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
             QTest::mousePress(window, Qt::LeftButton, {}, start);
@@ -1428,6 +1429,14 @@ private slots:
         auto *floorArea = root->findChild<QQuickItem *>("dictionaryFloor");
         QVERIFY(floorArea && floorArea->width() > 0);
         const auto floorTarget = floorArea->mapToScene(QPointF(floorArea->width() / 10, -20)).toPoint();
+        const auto rightTarget = floorArea->parentItem()->mapToScene(QPointF(
+            floorArea->property("extraLeft").toReal() + floorArea->property("extraWidth").toReal() / 2,
+            floorArea->y() - 30)).toPoint();
+        dragDecoration(books, rightTarget);
+        QCOMPARE(backend.decorations().value("bookSlot").toInt(), 15);
+        QVERIFY(books->mapToScene(QPointF()).x() >= cat->mapToScene(QPointF()).x() + cat->width());
+        QVERIFY(books->x() + books->width() <= floorArea->parentItem()->width());
+        QCOMPARE(Backend(dir.path()).decorations().value("bookSlot").toInt(), 15);
         dragDecoration(books, floorTarget);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 10);
         QCOMPARE(books->y() + books->height(), floorArea->y());
@@ -1450,6 +1459,10 @@ private slots:
         dragDecoration(moon, shelf->mapToScene(QPointF(44, 40)).toPoint());
         QCOMPARE(backend.decorations().value("moonSlot").toInt(), 0);
         QCOMPARE(moon->y(), shelf->y() + 11);
+        // At 80% the moon is wider than a column, so its left edge stays on the board.
+        QCOMPARE(moon->width(), 76.8);
+        QCOMPARE(moon->x(), shelf->x() + 10);
+        backend.setDecoration("moonSize", 60);
         QCOMPARE(books->x() + books->width() / 2, moon->x() + moon->width() / 2);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 0);
         auto *upperX = tool->findChild<QQuickItem *>("secondShelfPositionX");
@@ -1485,9 +1498,10 @@ private slots:
         QCOMPARE(backend.shelfPosition(), QPoint(37, 37));
         QVERIFY(shelf->x() > 0 && shelf->y() < originalY);
         QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(37, 37));
-        QCOMPARE(cat->mapToScene(QPointF()), pos);
+        QCOMPARE(cat->mapToScene(QPointF()), arrangingPosition);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!tool->property("visible").toBool());
+        QCOMPARE(cat->mapToScene(QPointF()), pos);
         QVERIFY(QMetaObject::invokeMethod(settings, "open"));
         QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
         previewAll = root->findChild<QQuickItem *>("previewDecorations");
@@ -1564,29 +1578,25 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(bookSwitch, "click"));
         QTRY_VERIFY(backend.decorations().value("shelfBooks").toBool());
         QCOMPARE(books->width(), 66.0);
-        QCOMPARE(books->opacity(), 0.45);
+        QCOMPARE(books->opacity(), 0.60);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 0);
-        auto *row = store->findChild<QQuickItem *>("bookSlots2");
-        QVERIFY(row);
+        QVERIFY(!store->findChild<QQuickItem *>("bookSlots2"));
+        bookSwitch->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_Left);
+        QCOMPARE(backend.decorations().value("bookSlot").toInt(), 15);
+        QTest::keyClick(window, Qt::Key_Right);
+        QCOMPARE(backend.decorations().value("bookSlot").toInt(), 0);
         for (int i = 0; i < backend.shelfSlots(); ++i) {
             const int slot = i == 4 ? 9 : 4 + i;
-            QQuickItem *button = nullptr;
-            for (auto *item : row->childItems())
-                if (item->objectName() == QString("bookSlot%1").arg(slot))
-                    button = item;
-            QVERIFY(button && QMetaObject::invokeMethod(button, "click"));
+            backend.setDecoration("bookSlot", slot);
             QCOMPARE(backend.decorations().value("bookSlot").toInt(), slot);
             if (i < 4)
                 QCOMPARE(books->x() + books->width() / 2, upper->x() + 10 + (i + 0.5) * 67.5);
             QCOMPARE(books->y() + books->height(), upper->y() + 2);
         }
-        backend.setDecoration("bookSlot", 15);
+        backend.setDecoration("bookSlot", 16);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 9);
-        auto *floorRow = store->findChild<QQuickItem *>("bookSlots3");
-        QVERIFY(floorRow && floorRow->isVisible());
-        for (auto *item : floorRow->childItems())
-            if (item->objectName() == "bookSlot14")
-                QVERIFY(QMetaObject::invokeMethod(item, "click"));
+        backend.setDecoration("bookSlot", 14);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 14);
         QCOMPARE(Backend(dir.path()).decorations().value("bookSlot").toInt(), 14);
         backend.setDecoration("bookSlot", 7);

@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Drag shelf-top decorations to five floor slots. Click the fan to spin the pinwheel. Use ← and → to turn the fan.
+- **Decoration store** Drag decorations to six floor slots, including one to Lexicat’s right. Click the fan to spin the pinwheel. Use ← and → to turn the fan.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

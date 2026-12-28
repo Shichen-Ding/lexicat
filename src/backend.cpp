@@ -4459,6 +4459,11 @@ bool Backend::canStandOnFloor(const QString &kind) const
     return !hangingSlot(kind + "Slot");
 }
 
+int Backend::decorationSlotCount(const QString &kind) const
+{
+    return 2 * shelfSlots() + (canStandOnFloor(kind) ? shelfSlots() + 1 : 0);
+}
+
 void Backend::reloadAppearanceSettings()
 {
     m_appearanceSettings.sync();
@@ -4506,11 +4511,11 @@ void Backend::reloadAppearanceSettings()
     }
     QVariantMap decorations;
     QSet<int> topSlots, hangingSlots;
-    const auto load = [&](const QString &prefix, const QString &toggle, int slot, int opacity, int size = 60) {
+    const auto load = [&](const QString &prefix, const QString &toggle, int slot, int size = 60) {
         decorations[toggle] = unlocked && m_appearanceSettings.value(toggle).toBool();
         const auto slotKey = prefix + "Slot";
         int saved = m_appearanceSettings.value(slotKey, slot).toInt();
-        const int capacity = (canStandOnFloor(prefix) ? 3 : 2) * shelfSlots();
+        const int capacity = decorationSlotCount(prefix);
         if (saved < 0 || saved >= capacity)
             saved = slot;
         // Resolve older profiles first, independently on each side of the boards.
@@ -4520,19 +4525,19 @@ void Backend::reloadAppearanceSettings()
         occupied.insert(saved);
         decorations[slotKey] = saved;
         decorations[prefix + "Size"] = qBound(25, m_appearanceSettings.value(prefix + "Size", size).toInt(), 150);
-        decorations[prefix + "Opacity"] = qBound(0, m_appearanceSettings.value(prefix + "Opacity", opacity).toInt(), 100);
+        decorations[prefix + "Opacity"] = qBound(0, m_appearanceSettings.value(prefix + "Opacity", 60).toInt(), 100);
     };
-    load("book", "shelfBooks", 0, 45);
+    load("book", "shelfBooks", 0);
     load("moon", "shelfMoon", 6, 80);
-    load("trophy", "shelfTrophy", 4, 80);
-    load("clock", "shelfClock", 1, 80);
-    load("vase", "shelfVase", 5, 80);
-    load("pumpkin", "shelfPumpkin", 7, 80);
-    load("stack", "shelfStack", 3, 80, 54);
-    load("figure", "shelfFigure", 6, 80);
-    load("charm", "shelfCharm", 4, 80, 44);
-    load("pinwheel", "shelfPinwheel", 2, 80, 50);
-    load("fan", "shelfFan", 9, 80, 55);
+    load("trophy", "shelfTrophy", 4);
+    load("clock", "shelfClock", 1, 30);
+    load("vase", "shelfVase", 5);
+    load("pumpkin", "shelfPumpkin", 7);
+    load("stack", "shelfStack", 3, 54);
+    load("figure", "shelfFigure", 6, 35);
+    load("charm", "shelfCharm", 4, 30);
+    load("pinwheel", "shelfPinwheel", 2, 50);
+    load("fan", "shelfFan", 9, 70);
     decorations["fanPower"] = m_appearanceSettings.value("fanPower", false).toBool();
     decorations["fanRight"] = m_appearanceSettings.value("fanRight", false).toBool();
     decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
@@ -4628,7 +4633,7 @@ void Backend::setDecoration(const QString &key, int value)
             return;
         m_appearanceSettings.setValue(key, bool(value));
     } else if (key.endsWith("Slot")) {
-        if (value < 0 || value >= (hangingSlot(key) ? 2 : 3) * shelfSlots())
+        if (value < 0 || value >= decorationSlotCount(key.chopped(4)))
             return;
         // Keep resolved defaults stable when swapping an occupied slot.
         for (const auto &other : m_decorations.keys()) {
