@@ -1407,10 +1407,24 @@ private slots:
         auto *arrange = root->findChild<QQuickItem *>("arrangeShelves");
         auto *tool = root->findChild<QObject *>("shelfTool");
         QVERIFY(arrange && tool && arrange->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(previewAll, "click"));
         QVERIFY(QMetaObject::invokeMethod(arrange, "click"));
         QTRY_VERIFY(tool->property("opened").toBool());
         QTRY_VERIFY(!settings->property("visible").toBool());
         QVERIFY(!tool->property("dim").toBool());
+        const auto dragBooks = [&](QPoint end) {
+            const auto start = books->mapToScene(QPointF(books->width()/2, books->height()/2)).toPoint();
+            QTest::mousePress(window, Qt::LeftButton, {}, start);
+            QTest::mouseMove(window, (start + end) / 2);
+            QTest::mouseMove(window, end);
+            QTest::mouseRelease(window, Qt::LeftButton, {}, end);
+        };
+        dragBooks(upper->mapToScene(QPointF(246, -30)).toPoint());
+        QCOMPARE(backend.bookSlot(), 7);
+        dragBooks(QPoint(410, 80));
+        QCOMPARE(backend.bookSlot(), 7);
+        dragBooks(shelf->mapToScene(QPointF(44, -30)).toPoint());
+        QCOMPARE(backend.bookSlot(), 0);
         auto *upperX = tool->findChild<QQuickItem *>("secondShelfPositionX");
         QVERIFY(upperX);
         upperX->setProperty("value", 18);
@@ -1432,6 +1446,9 @@ private slots:
         QTRY_VERIFY(!tool->property("visible").toBool());
         QVERIFY(QMetaObject::invokeMethod(settings, "open"));
         QTRY_VERIFY(root->findChild<QObject *>("mascotClockSwitch"));
+        previewAll = root->findChild<QQuickItem *>("previewDecorations");
+        QVERIFY(previewAll && QMetaObject::invokeMethod(previewAll, "click"));
+        QTRY_VERIFY(!books->isVisible());
         auto *toggle = root->findChild<QObject *>("mascotClockSwitch");
         auto *input = root->findChild<QObject *>("mascotClockInput");
         auto *preview = root->findChild<QObject *>("mascotPreview");

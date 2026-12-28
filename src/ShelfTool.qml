@@ -7,7 +7,7 @@ Popup {
     objectName: "shelfTool"
     required property bool showBooks
     parent: Overlay.overlay
-    modal: true
+    modal: false
     dim: false
     focus: true
     closePolicy: Popup.NoAutoClose

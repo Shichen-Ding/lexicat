@@ -11,6 +11,16 @@ Item {
     x: (parent.width - width) * position.x / 100
     y: inset + (travel - inset) * position.y / 100
 
+    // The painted board starts at (10, 2) in the 290 × 14 SVG.
+    readonly property real boardTop: y + height * 2 / 14
+    readonly property real boardWidth: width * 270 / 290
+    readonly property real pitch: boardWidth / backend.shelfSlots
+    function slotCenter(index, itemWidth) {
+        const span = boardWidth - Math.max(itemWidth, pitch)
+        const column = index % backend.shelfSlots
+        return x + width / 2 + span * (column / (backend.shelfSlots - 1) - 0.5)
+    }
+
     Image {
         objectName: shelf.second ? "secondShelfBoard" : "shelfBoard"
         anchors.fill: parent

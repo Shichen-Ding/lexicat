@@ -935,9 +935,17 @@ ApplicationWindow {
             }
         }
 
-        // Keep the shelf behind the history controls and clear of the version footer.
+        // Leave the shelves interactive while the floating tool is open.
+        MouseArea {
+            anchors.fill: parent
+            z: 2
+            visible: shelfTool.visible
+            onWheel: wheel => wheel.accepted = true
+        }
         Item {
+            id: shelfScene
             visible: win.recentPage
+            z: shelfTool.visible ? 3 : 0
             anchors.left: navigationRail.right
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 14
@@ -950,6 +958,8 @@ ApplicationWindow {
                 width: Math.min(290 * mascot.width / 155, Math.max(0, parent.width - mascot.width))
             }
             ShelfBooks {
+                id: shelfBooks
+                opacity: placement.dragging ? 0 : backend.bookOpacity / 100
                 objectName: "shelfBooks"
                 shelf: backend.bookSlot < backend.shelfSlots ? primaryShelf : upperShelf
                 visible: notebook.previewDecorations || backend.shelfBooks
@@ -959,6 +969,24 @@ ApplicationWindow {
                 second: true
                 objectName: "secondDictionaryShelf"
                 width: primaryShelf.width
+            }
+        }
+
+        ShelfDrag {
+            id: placement
+            anchors.fill: shelfScene
+            z: editing || dragging ? 4 : 0.5
+            first: primaryShelf
+            second: upperShelf
+            books: shelfBooks
+            editing: shelfTool.visible
+            onPressCheck: mouse => {
+                if (editing || !recentLookups.visible) return
+                const point = recentLookups.mapFromItem(shelfBooks, mouse.x, mouse.y)
+                if (recentLookups.contains(point)) {
+                    const entry = recentEntries.mapFromItem(recentLookups, point)
+                    if (recentEntries.childAt(entry.x, entry.y)) mouse.accepted = false
+                }
             }
         }
 
@@ -989,7 +1017,7 @@ ApplicationWindow {
 
             Rectangle {
                 objectName: "mascotGreeting"
-                visible: dialogue.running
+                visible: dialogue.running && !placement.dragging && !shelfTool.visible
                 readonly property real headX: mascot.width * (mascot.sleeping ? 90 : 85) / 155
                 width: Math.min(message.implicitWidth + 26, win.width - navigationRail.width - 16)
                 height: message.implicitHeight + 14

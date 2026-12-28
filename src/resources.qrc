@@ -10,6 +10,8 @@
         <file>DictionaryMascot.qml</file>
         <file>DictionaryShelf.qml</file>
         <file>ShelfBooks.qml</file>
+        <file>ShelfDrag.qml</file>
+        <file>icons/shelf-slot.svg</file>
         <file>ShelfTool.qml</file>
         <file>icons/shelf.svg</file>
         <file>icons/shelf-books.svg</file>
