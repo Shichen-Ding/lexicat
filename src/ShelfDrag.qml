@@ -133,13 +133,6 @@ Item {
         Keys.onRightPressed: step(1)
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) activate() }
         Keys.onReturnPressed: activate()
-        Rectangle {
-            anchors.fill: parent
-            visible: handle.activeFocus && !placementLayer.dragging
-            color: "transparent"
-            radius: 6
-            border.color: theme.accent
-        }
         x: placementLayer.decoration.x
         y: placementLayer.decoration.y
         width: placementLayer.decoration.width
