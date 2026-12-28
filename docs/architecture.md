@@ -16,9 +16,66 @@ Lexicat is a Qt 6 application. C++17 owns persistent state, dictionary requests 
 
 ## Dictionary mascot and desktop icon
 
-[Main.qml](../src/Main.qml) shows [DictionaryMascot.qml](../src/DictionaryMascot.qml) only when `win.recentPage` is true (idle Dictionary outside sentence mode). The mascot sits outside the scroll view, with the book and floor slots 10 logical pixels above the version label. Its width scales from 90 to 155 logical pixels between window widths of 360 and 820, capped by the available width and a quarter of the window height. Recent searches scroll above it so row wrapping does not change the scale. The Developer slider moves the scene across the remaining space. Both shelves scale with the mascot up to 290 logical pixels, capped by the remaining width. Books scale relative to their shelf without changing the saved size. Developer settings open ShelfTool.qml over the idle Dictionary without dimming it. The tool stores their positions as independent percentage points in appearance.ini, defaulting to (100, 82) and (100, 55). X extends to 120% and Y stays at 0–100%. Both map to a 997 × 450 reference scene at a mascot width of 155. Shelves scale their offsets from the mascot and clamp to the visible scene. ShelfDecoration.qml follows the selected board as a sibling. ShelfSlots.js preserves the four original slots on each board (0–7) and adds end slots 8 and 9. Once enabled the chest stays in the collection. The chest takes priority over slot swaps on drop. Storing turns off the item without changing its slot or appearance. ChestPicker.qml shares the shelf tool catalog. ChestPlacement.qml offers empty compatible slots and only activates the chosen decoration after placement. Preview drops and retrievals last only for that preview session. Developer switches showShelf1 and showShelf2 persist independently. Hidden boards retain their placements and exclude drop targets. Floor slots 10–15 share placement and swaps with shelf tops. Five fit on the wider side of the mascot. Slot 15 follows the mascot on its right. The version label remains visible below the scene. With a decoration switch focused, left and right cycle through valid slots. Hanging items stay on the boards. A shelf fits five columns when an end slot is in use. The vase pivots its foliage around the rim for one short animation. The pumpkin light uses a separate overlay and a local pumpkinLit preference. The fan and pinwheel rotate independently of their stands only when fan power and motion are enabled. The pinwheel shares one paused rotation angle across previews and the Dictionary. Clicking elsewhere or pressing Escape releases fan focus. The focused fan accepts arrow keys for direction and Space for power. The star and moon share the first-word unlock and use independent moonSlot, moonSize, moonOpacity and shelfMoon settings. Backend.decorations retains the appearance.ini keys and swaps occupied slots independently above and below the boards. The hanging weather charm uses the theme accent for its ribbon knot. DecorationArt.qml shares SVG sizing and clock colours between the store and scene. The zero-based bookSlot in appearance.ini selects one of five positions per shelf or six on the floor, starting with the first shelf. Oversized books use evenly spaced centers within the board edges. ShelfDrag.qml displays drop targets while arranging or dragging and saves only valid drops. Neither board depends on decoration geometry. The store is a lazy-loaded sidebar page with a responsive grid sharing the main page scroll view. The store saves earned books, visibility, size and opacity separately. Each decoration can store its own size and opacity as a QPoint in appearance.ini under its kind plus Default. Reset clears only the two slider overrides, falling back to that pair or the built-in size and 60% opacity. Developer previews only override the displayed decorations in the current window. For the mascot, the backend saves the percentage in appearance settings (default 100%, beside the version footer).
+### Dictionary scene
 
-The QML Canvas uses a shared 155 × 115 coordinate system. The lamp, book and sleep marks use the live accent. A one-shot timer follows local midnight, 07:00 (reading), noon (greeting), 19:00 (lamp on) and 22:00 (sleep). Showing the scene or reactivating the app refreshes the clock. The Developer test clock pauses the timer for the Dictionary mascot and its settings preview until disabled or restarted. Fixed-colour holiday decorations appear December 24–31. A tap while reading or sleeping triggers two ear wiggles over 850 ms when animations are enabled. Three separate text items drift upward during sleep without repainting the Canvas. Hiding the mascot or disabling motion restores the resting pose. See [idleDictionaryMascot](../tests/lexicon_tests.cpp).
+[Main.qml](../src/Main.qml) shows [DictionaryMascot.qml](../src/DictionaryMascot.qml) and `shelfScene` while `win.recentPage` is true — the idle Dictionary outside sentence mode. Both sit outside the scroll view. Recent searches scroll independently so wrapping another row cannot resize the scene.
+
+The mascot scales from 90 to 155 logical pixels as the window grows from 360 to 820 pixels wide. Available width and a quarter of the window height cap its size. The Developer position slider defaults to 100%. The book and all six floor slots share a baseline 10 logical pixels above the version label. Keep the footer visible and the mascot stationary while dragging or filling the rightmost slot.
+
+The QML Canvas uses a shared 155 × 115 coordinate system. The lamp, book and sleep marks use the live accent. A one-shot timer follows local midnight, 07:00 (reading), noon (greeting), 19:00 (lamp on) and 22:00 (sleep). Showing the scene or reactivating the app refreshes the clock. The Developer test clock pauses the timer for the Dictionary mascot and its settings preview until disabled or restarted. Fixed-colour holiday decorations appear December 24–31. January 1 overrides the usual time-of-day greeting. A tap while reading or sleeping triggers two ear wiggles over 850 ms when animations are enabled. Three separate text items drift upward during sleep without repainting the Canvas. Hiding the mascot or disabling motion restores the resting pose. See [idleDictionaryMascot](../tests/lexicon_tests.cpp).
+
+[SearchBar.qml](../src/SearchBar.qml) recognises a trimmed, case-insensitive `lexicat` query. It emits `mascotCalled` so `Main.qml` can clear the search and cycle through local replies.
+
+### Shelves and floor slots
+
+[DeveloperSettings.qml](../src/DeveloperSettings.qml) opens [ShelfTool.qml](../src/ShelfTool.qml) over the idle Dictionary. The floating tool edits both shelves in place. The independent `showShelf1` and `showShelf2` switches hide each board, attached items and drop targets together. Their placements survive hiding and restarting.
+
+[DictionaryShelf.qml](../src/DictionaryShelf.qml) maps saved percentage pairs to a 997 × 450 reference scene at a mascot width of 155. The defaults are `(100, 82)` and `(100, 55)`. X ranges from 0 to 120 and Y from 0 to 100. At X = 120 the shelf's left edge aligns with the mascot's left edge when space permits. Scale offsets with the mascot and clamp to the scene edges. [ShelfDecoration.qml](../src/ShelfDecoration.qml) positions each item as a sibling of its board so removing an item cannot move the board.
+
+[ShelfSlots.js](../src/ShelfSlots.js) maps visual order to saved IDs. Preserve these IDs when extending the layout. Older profiles use four columns per board. The fifth appears when an end slot is occupied or while choosing a destination from the chest.
+
+| Surface | Slot IDs in visual order | Accepted items |
+| --- | --- | --- |
+| Shelf 1 | `0, 1, 2, 3, 8` | Standing above, hanging below |
+| Shelf 2 | `4, 5, 6, 7, 9` | Standing above, hanging below |
+| Floor | `10–14` plus `15` immediately right of Lexicat | Standing only |
+
+The six floor targets share one pitch. Five use the side with more room. Standing and hanging items have independent occupancy, so one object can stand above another at the same column. [SlotGuide.qml](../src/SlotGuide.qml) supplies the target geometry for dragging and chest placement.
+
+### Decoration state and inventory
+
+[backend.cpp](../src/backend.cpp) loads local `appearance.ini` values in `Backend::reloadAppearanceSettings()` and exposes them through `Backend.decorations`. The current collection shares the first saved word's `booksUnlocked` flag. The sidebar loads [DecorationStore.qml](../src/DecorationStore.qml) on demand. The store and floating tool share [DecorationAppearance.qml](../src/DecorationAppearance.qml).
+
+- Each kind has an activation key such as `shelfBooks` and separate `bookSlot`, `bookSize` and `bookOpacity` keys. Sizes range from 25% to 150%. Opacity ranges from 0% to 100% and defaults to 60%.
+- **Set as default** saves the size and opacity together as a `QPoint` under the kind plus `Default`. **Reset** clears the slider overrides and uses that pair or the built-in values. Neither changes placement.
+- [ShelfDrag.qml](../src/ShelfDrag.qml) distinguishes clicks from drags using the platform drag threshold. A valid drop calls `setDecoration`, which swaps occupied slots within the same placement type. Inactive items retain slot assignments and can trade places with active items. An invalid drop leaves the layout unchanged.
+- The chest becomes permanent once enabled. It can still move. Approaching it with another item opens the lid. Releasing over the chest takes priority over a slot swap and turns the dragged item off. Moving away closes the lid.
+- Clicking the chest toggles [ChestPicker.qml](../src/ChestPicker.qml), a 4 × 3 sprite grid of inactive unlocked items from the shelf tool catalog. Selecting a sprite opens [ChestPlacement.qml](../src/ChestPlacement.qml). Only empty compatible slots on visible surfaces are offered. Choosing one saves the slot and activates the item. Escape or clicking away cancels placement. The store switches offer another way to retrieve items.
+
+**Developer preview scope.** `NotebookView.previewDecorations` and `shelfScene.previewStored` temporarily override visibility in one window. Storing and retrieving items in preview leaves saved activation flags unchanged. Slot changes, including a destination chosen from the chest, still use the persistent backend setter. Use an isolated profile for layout tests.
+
+### Decoration interactions
+
+[DecorationArt.qml](../src/DecorationArt.qml) shares the SVG artwork across the Dictionary, store, inventory and drag preview. [ShelfDrag.qml](../src/ShelfDrag.qml) handles pointer and keyboard activation. Respect the app's animation switch and system reduced-motion preference.
+
+| Object | Behaviour and state |
+| --- | --- |
+| Fan and pinwheel | Click the fan or press Space to toggle `fanPower`. Left and Right change `fanRight`. Escape, a double-click or clicking elsewhere clears focus. The pinwheel shares the window's paused `pinwheelAngle` across views and resumes at its previous angle. |
+| Vase | The leaves pivot behind the stationary rim and settle after one short animation. Keep the foliage and ceramic SVGs aligned. |
+| Carved pumpkin | Click to toggle the yellow face overlay. The local `pumpkinLit` setting survives restart. |
+| Clock and weather charm | The clock has a selectable colour. The charm's ribbon knot follows the theme accent. |
+| Chest | The closed and open SVGs share a baseline. Hit testing uses the open silhouette independently of animation progress. Left and Right move the focused chest. |
+
+### Adding a decoration
+
+[Issue #10](https://github.com/Shichen-Ding/lexicat/issues/10) collects design ideas, SVG states and proposed unlock milestones. Standing and hanging are the two implemented placement types. Wall decorations remain a proposal.
+
+1. Register the kind, toggle, initial slot and size in `Backend::reloadAppearanceSettings()`. Update `hangingSlot()` for hanging objects. Preserve existing saved assignments when resolving collisions.
+2. Add SVGs under [src/icons](../src/icons), register them in [resources.qrc](../src/resources.qrc) and set their design dimensions in `DecorationArt.qml`.
+3. Add the ornament and drag handler in `Main.qml`, the store card in `DecorationStore.qml` and the catalog entry in `ShelfTool.qml`. Add translated labels in [src/i18n](../src/i18n). Check inventory capacity before growing beyond 12 storable items.
+4. Extend `idleDictionaryMascot` in [lexicon_tests.cpp](../tests/lexicon_tests.cpp). Check resize, hidden shelves, valid and invalid drops, chest retrieval and cancellation, keyboard access, reduced motion and saved state. Follow [AGENTS.md](../AGENTS.md) for release notes.
+
+### Desktop icon
 
 The [official SVG](../pkgbuild/lexicon.svg) keeps its teal book and original `viewBox="0 0 100 100"`. The [README](../README.md) displays it directly, and the [Arch package](../pkgbuild/PKGBUILD) installs it as `lexicon.svg`. The launcher still uses the stable [desktop entry](../pkgbuild/lexicon.desktop) identifier `Icon=lexicon`.
 
@@ -57,7 +114,7 @@ The button calls C++ synchronously. Compression and atomic replacement finish be
 
 ## Storage and compatibility
 
-The public project is [Shichen-Ding/Lexicat](https://github.com/Shichen-Ding/Lexicat). **Lexicon was the previous display name.** Existing installations depend on several stable identifiers.
+The public project is [Shichen-Ding/lexicat](https://github.com/Shichen-Ding/lexicat). **Lexicon was the previous display name.** Existing installations depend on several stable identifiers.
 
 - Keep the Qt application name `lexicon`, Linux profile path `~/.local/state/lexicon`, platform IDs, keyring identifiers and private `lexicon-notebook` repository stable. Changing one requires an explicit migration and rollback plan.
 - Existing updaters recognise versioned package names and asset names such as `Lexicon-Windows-x64.zip`. Check both installed and incoming updater versions before changing those names.
