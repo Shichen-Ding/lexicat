@@ -6,15 +6,20 @@ Item {
     property bool second: false
     visible: second ? backend.decorations.showShelf2 : backend.decorations.showShelf1
     readonly property point position: second ? backend.secondShelfPosition : backend.shelfPosition
-    // Preserve the original default layout with a fixed top inset.
-    readonly property real travel: Math.max(0, parent.height - height)
-    readonly property real inset: second ? 0 : Math.min(travel, width * 49.2 / 290)
     height: width * 14 / 290
-    // Keep 0–100 unchanged. Spread the extra travel over the space to the window edge.
-    readonly property real horizontalTravel: parent.width - width
-    x: position.x <= 100 ? horizontalTravel * position.x / 100
-        : horizontalTravel + Math.min(horizontalTravel / 5, parent.rightSpace) * (position.x - 100) / 20
-    y: inset + (travel - inset) * position.y / 100
+
+    // Interpret saved percentages on the original desktop canvas, in mascot units.
+    // The last 20% moves the shelf's left edge over Lexicat's left edge.
+    readonly property real referenceWidth: 997
+    readonly property real referenceHeight: 450
+    readonly property real referenceCatX: (referenceWidth - 155) * backend.mascotPosition / 100
+    readonly property real referenceX: (referenceWidth - 290) * Math.min(position.x, 100) / 100
+        + (290 - 155) * Math.max(0, position.x - 100) / 20
+    readonly property real inset: second ? 0 : 49.2
+    readonly property real rise: 14 + (referenceHeight - 14 - inset) * (100 - position.y) / 100
+    x: Math.max(0, Math.min(parent.sceneWidth - width,
+        parent.mascotLeft + (referenceX - referenceCatX) * parent.mascotScale))
+    y: Math.max(0, parent.height - rise * parent.mascotScale)
 
     // The painted board starts at (10, 2) in the 290 × 14 SVG.
     readonly property real boardTop: y + height * 2 / 14

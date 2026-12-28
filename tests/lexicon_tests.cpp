@@ -1271,8 +1271,8 @@ private slots:
             QTRY_COMPARE(window->contentItem()->width(), qreal(width));
             QTRY_COMPARE(qRound(cat->width()), expected);
             QCOMPARE(cat->height(), cat->width() * 115 / 155);
-            const auto room = cat->property("availableWidth").toReal() - cat->width();
-            QTRY_COMPARE(shelf->width(), qMin(290 * cat->width() / 155, room));
+            const auto room = width - rail->width();
+            QTRY_VERIFY(qAbs(shelf->width() - qMin(290 * cat->width() / 155, room)) < 0.001);
             QVERIFY(shelf->width() >= previousWidth);
             previousWidth = shelf->width();
             QCOMPARE(upper->width(), shelf->width());
@@ -1504,11 +1504,25 @@ private slots:
         QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(120, 82));
         QCOMPARE(upper->x(), shelf->x());
         QVERIFY(shelf->x() + shelf->width() > shelf->parentItem()->width());
-        for (int width : {360, 1920, 820}) {
-            window->resize(width, 680);
-            QTRY_COMPARE(window->contentItem()->width(), qreal(width));
-            QTRY_VERIFY(shelf->mapToScene(QPointF(shelf->width(), 0)).x() <= width);
+        backend.setSecondShelfPosition(QPoint(120, 65));
+        const auto verticalOffset = [cat](QQuickItem *item) {
+            return (item->mapToScene(QPointF()).y() - cat->mapToScene(QPointF()).y()) / cat->width();
+        };
+        const auto lowerOffset = verticalOffset(shelf);
+        const auto upperOffset = verticalOffset(upper);
+        for (const QSize size : {QSize(1200, 670), QSize(581, 625), QSize(360, 625),
+                                 QSize(1920, 900), QSize(820, 680)}) {
+            window->resize(size);
+            QTRY_COMPARE(window->contentItem()->size(), QSizeF(size));
+            for (auto *item : {shelf, upper}) {
+                // The test app has no version string, leaving less room to the right of the cat.
+                const auto expectedX = qMin(cat->mapToScene(QPointF()).x(), size.width() - item->width());
+                QTRY_VERIFY(qAbs(item->mapToScene(QPointF()).x() - expectedX) < 0.001);
+                const auto expected = item == shelf ? lowerOffset : upperOffset;
+                QTRY_VERIFY(qAbs(verticalOffset(item) - expected) * cat->width() < 1);
+            }
         }
+        backend.setSecondShelfPosition(QPoint(120, 55));
         backend.setShelfPosition(QPoint(100, 82));
         upperX->setProperty("value", 18);
         QVERIFY(QMetaObject::invokeMethod(upperX, "moved"));
@@ -1518,12 +1532,12 @@ private slots:
         for (const auto *name : {"shelfPositionX", "shelfPositionY"}) {
             auto *slider = tool->findChild<QQuickItem *>(name);
             QVERIFY(slider);
-            slider->setProperty("value", 37);
+            slider->setProperty("value", 72);
             QVERIFY(QMetaObject::invokeMethod(slider, "moved"));
         }
-        QCOMPARE(backend.shelfPosition(), QPoint(37, 37));
+        QCOMPARE(backend.shelfPosition(), QPoint(72, 72));
         QVERIFY(shelf->x() > 0 && shelf->y() < originalY);
-        QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(37, 37));
+        QCOMPARE(Backend(dir.path()).shelfPosition(), QPoint(72, 72));
         QCOMPARE(cat->mapToScene(QPointF()), pos);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!tool->property("visible").toBool());

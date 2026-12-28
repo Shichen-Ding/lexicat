@@ -910,7 +910,9 @@ ApplicationWindow {
             function usesEndSlot(slot) {
                 return Array.from(children).some(item => item.slot === slot && item.visible)
             }
-            readonly property real rightSpace: Math.max(0, parent.width - x - width)
+            readonly property real mascotLeft: mascot.x - x
+            readonly property real mascotScale: mascot.width / 155
+            readonly property real sceneWidth: parent.width - x
             visible: win.recentPage
             z: shelfTool.visible ? 3 : 0
             anchors.left: navigationRail.right
@@ -922,8 +924,8 @@ ApplicationWindow {
                 id: primaryShelf
                 expanded: shelfScene.usesEndSlot(8)
                 objectName: "dictionaryShelf"
-                // Scale the entire shelf scene with Lexicat, retaining room for the cat.
-                width: Math.min(290 * mascot.width / 155, Math.max(0, parent.width - mascot.width))
+                // The board can sit above Lexicat, including on narrow windows.
+                width: Math.min(290 * parent.mascotScale, parent.sceneWidth)
             }
             readonly property bool dragging: placement.dragging || moonPlacement.dragging
                 || trophyPlacement.dragging || clockPlacement.dragging
