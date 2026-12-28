@@ -1943,13 +1943,32 @@ ApplicationWindow {
                                 ScrollView {
                                     id: recentLookups
                                     opacity: placementPicker.visible ? 0.15 : 1
-                                    width: parent.width
                                     objectName: "recentLookups"
+                                    // In short windows, fit the last usable row beside tall decorations.
+                                    readonly property point rowBounds: {
+                                        const full = parent.width
+                                        if (!shelfScene.visible || viewportHeight - reserved >= height)
+                                            return Qt.point(0, full)
+                                        const limit = viewportHeight - height + mascot.footerSpace
+                                        const left = parent.mapToItem(shelfScene, 0, 0).x
+                                        let start = full
+                                        let end = 0
+                                        for (const item of shelfScene.children) {
+                                            if (!item.visible || mascot.floorMargin + shelfScene.height - item.y <= limit)
+                                                continue
+                                            start = Math.min(start, item.x - left - 10)
+                                            end = Math.max(end, item.x + item.width - left + 10)
+                                        }
+                                        if (Math.max(start, full - end) < 80) return Qt.point(0, full)
+                                        return start >= full - end ? Qt.point(0, start) : Qt.point(end, full - end)
+                                    }
+                                    x: rowBounds.x
+                                    width: rowBounds.y
                                     // Reserve the part above the footer, keeping a row usable in short windows.
                                     readonly property real viewportHeight: Math.max(0, page.height - contentColumn.y - y - 10)
                                     readonly property real reserved: {
                                         let bottomSpace = mascot.height + mascot.anchors.bottomMargin
-                                        if (win.compact && shelfScene.visible) {
+                                        if (shelfScene.visible) {
                                             for (const item of shelfScene.children) {
                                                 if (item.visible)
                                                     bottomSpace = Math.max(bottomSpace, mascot.floorMargin + shelfScene.height - item.y)
@@ -1959,7 +1978,7 @@ ApplicationWindow {
                                     }
                                     height: {
                                         const room = Math.max(40, viewportHeight - reserved)
-                                        const row = win.compact ? historyItems.itemAt(0)?.height : 0
+                                        const row = historyItems.count ? historyItems.itemAt(0)?.height : 0
                                         if (!row) return Math.min(viewportHeight, room)
                                         const gap = recentEntries.spacing
                                         const rows = Math.max(1, Math.floor((room + gap) / (row + gap)))

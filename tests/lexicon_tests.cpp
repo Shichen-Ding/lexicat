@@ -1281,10 +1281,14 @@ private slots:
             QCOMPARE(backend.decorations().value("bookSize").toInt(), 60);
             QTRY_VERIFY(recent->mapToScene({0, recent->height()}).y() <= cat->mapToScene(QPointF()).y());
         }
-        window->resize(360, 625);
-        QTRY_COMPARE(window->contentItem()->width(), 360.0);
-        QTRY_VERIFY(recent->mapToScene({0, recent->height()}).y() <= upper->mapToScene({}).y());
-        QVERIFY(recent->property("contentHeight").toReal() > recent->height());
+        // Cross the compact breakpoint in both directions with a full history.
+        for (int width : {360, 612, 619, 620, 635, 620, 619}) {
+            window->resize(width, 625);
+            QTRY_COMPARE(window->contentItem()->width(), qreal(width));
+            QTRY_VERIFY(recent->mapToScene({0, recent->height()}).y() <= upper->mapToScene({}).y());
+            QVERIFY(recent->height() > 0);
+            QVERIFY(recent->property("contentHeight").toReal() > recent->height());
+        }
         window->resize(820, 680);
         backend.clearHistory();
         QTRY_COMPARE(cat->width(), 155.0);
