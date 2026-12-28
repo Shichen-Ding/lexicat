@@ -1424,6 +1424,22 @@ private slots:
         QTRY_VERIFY(!settings->property("visible").toBool());
         auto *previewBadge = root->findChild<QQuickItem *>("bookNewBadge");
         QVERIFY(previewBadge && previewBadge->isVisible());
+        auto *slider = root->findChild<QQuickItem *>("booksReplaySlider");
+        QVERIFY(slider && slider->isVisible());
+        QTRY_VERIFY(slider->width() > 0);
+        QCOMPARE(slider->property("value").toInt(), 30);
+        const auto handle = slider->mapToScene({slider->width() - 16, slider->height()/2}).toPoint();
+        const auto middle = slider->mapToScene({slider->width()/2, slider->height()/2}).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, {}, handle);
+        QTest::mouseMove(window, middle);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, middle);
+        QTRY_COMPARE(slider->property("value").toInt(), 15);
+        QVERIFY(!previewBadge->isVisible());
+        slider->forceActiveFocus();
+        for (int i = 0; i < 15; ++i)
+            QTest::keyClick(window, Qt::Key_Right);
+        QTRY_VERIFY(previewBadge->isVisible());
+        QCOMPARE(backend.booksProgress(), 0);
         QVERIFY(!backend.booksUnlocked() && backend.newDecorations().isEmpty());
         QVERIFY(QMetaObject::invokeMethod(root->findChild<QQuickItem *>("exitPreview"), "click"));
         QTRY_VERIFY(settings->property("visible").toBool());

@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window. The sidebar has one fewer button.
-- **Collection** Browse up to three decorations per row, see how to unlock them and look for NEW on your latest finds. Record 30 sentences to unlock Books. Adjust size and opacity, then drag items into the chest to put them away. Click the chest to place them again. Aim the fan at the pinwheel to keep it spinning.
+- **Collection** Browse up to three decorations per row, see how to unlock them and look for NEW on your latest finds. Record 30 sentences to unlock Books. In Developer settings, replay the unlock and drag the slider to try different counts. Adjust size and opacity, then drag items into the chest to put them away. Click the chest to place them again. Aim the fan at the pinwheel to keep it spinning.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

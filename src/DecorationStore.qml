@@ -13,12 +13,33 @@ ColumnLayout {
     required property bool motionEnabled
     readonly property bool revealBooks: !preview && !replay && backend.booksUnlocked && backend.newDecorations.includes("book")
     property real reveal: 1
-    onReplayChanged: if (replay && motionEnabled) revealAnimation.restart()
+    onReplayChanged: {
+        if (replay && motionEnabled) revealAnimation.restart()
+        else {
+            revealAnimation.stop()
+            finishReplay.stop()
+            reveal = 1
+        }
+    }
     onRevealBooksChanged: {
         if (revealBooks && motionEnabled) revealAnimation.restart()
         else if (!replay) revealAnimation.complete()
     }
-    onMotionEnabledChanged: if (!motionEnabled) revealAnimation.complete()
+    onMotionEnabledChanged: {
+        if (!motionEnabled) {
+            revealAnimation.complete()
+            finishReplay.complete()
+        }
+    }
+    NumberAnimation {
+        id: finishReplay
+        target: store
+        property: "reveal"
+        from: 0.5
+        to: 1
+        duration: 340
+        easing.type: Easing.OutBack
+    }
     SequentialAnimation {
         id: revealAnimation
         NumberAnimation { target: store; property: "reveal"; from: 0; to: 0.5; duration: 600; easing.type: Easing.OutCubic }
@@ -37,6 +58,55 @@ ColumnLayout {
     SettingsCaption {
         visible: store.preview && !store.replay
         text: qsTr("Previewing all decorations. Your collection is unchanged.")
+    }
+
+    // Keep the slider above the card so its handle stays put when the artwork appears.
+    RowLayout {
+        visible: store.replay
+        Layout.fillWidth: true
+        SettingsCaption {
+            Layout.fillWidth: false
+            text: qsTr("Sentences")
+        }
+        Slider {
+            id: progress
+            objectName: "booksReplaySlider"
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Accessible.name: qsTr("Sentences")
+            from: 0
+            to: backend.booksGoal
+            stepSize: 1
+            snapMode: Slider.SnapAlways
+            value: Math.min(to, Math.round(store.reveal * 2 * to))
+            onPressedChanged: {
+                if (pressed) revealAnimation.stop()
+                else if (value === to && store.reveal <= 0.5 && !finishReplay.running)
+                    finishUnlock()
+            }
+            function finishUnlock() {
+                if (store.motionEnabled) finishReplay.restart()
+                else store.reveal = 1
+            }
+            onMoved: {
+                revealAnimation.stop()
+                finishReplay.stop()
+                if (value < to) store.reveal = value / (2 * to)
+                else finishUnlock()
+            }
+        }
+        SettingsCaption {
+            id: replayCount
+            Layout.fillWidth: false
+            Layout.minimumWidth: countWidth.advanceWidth
+            horizontalAlignment: Text.AlignRight
+            text: progress.value + "/" + progress.to
+            TextMetrics {
+                id: countWidth
+                font: replayCount.font
+                text: progress.to + "/" + progress.to
+            }
+        }
     }
 
     component DecorationCard: SettingsCard {
@@ -132,13 +202,12 @@ ColumnLayout {
             Loader {
                 Layout.fillWidth: true
                 visible: active
-                active: card.books && !card.unlocked
+                active: card.books && !card.unlocked && !store.replay
                 sourceComponent: UnlockProgress {
                     objectName: "booksProgress"
                     label: qsTr("Sentences")
                     goal: backend.booksGoal
                     recorded: !card.revealing ? backend.booksProgress
-                        : store.replay ? Math.round(store.reveal * 2 * goal)
                         : store.reveal < 0.5 ? goal - 1 : goal
                 }
             }
