@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 100 100"
+     stroke="#634632"
+     stroke-width="2.5"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <!-- Curled tail -->
+    <path d="M65 68Q87 70 85 54
+             Q84 47 79 50
+             Q76 52 79 58
+             Q80 63 67 61"
+          fill="#F4C38A"/>
+
+    <!-- Rounded body -->
+    <path d="M36 49Q25 62 30 75
+             Q50 84 70 75
+             Q75 62 64 49Z"
+          fill="#F4C38A"/>
+
+    <!-- Cream-colored belly -->
+    <ellipse cx="50" cy="67"
+             rx="13" ry="12"
+             fill="#FFE0B3" stroke="none"/>
+
+    <!-- Head and outer ears -->
+    <path d="M24 43 Q17 31 23 11
+             Q24 8 27 11 L39 22
+             Q50 18 61 22 L73 11
+             Q76 8 77 12 Q83 31 76 43
+             Q70 59 50 59 Q30 59 24 43Z"
+          fill="#F4C38A"/>
+
+    <!-- Inner ears -->
+    <path d="M27 17L28 28L35 23Z
+             M73 17L72 28L65 23Z"
+          fill="#E99B89" stroke="none"/>
+
+    <!-- Peaceful eyes -->
+    <path d="M33 37Q37 42 41 37
+             M59 37Q63 42 67 37"
+          fill="none"/>
+
+    <!-- Nose -->
+    <path d="M47 43L50 46L53 43Z"
+          fill="#E99B89" stroke-width="1.5"/>
+
+    <!-- Mouth -->
+    <path d="M50 46Q47 50 44 48
+             M50 46Q53 50 56 48"
+          fill="none" stroke-width="1.6"/>
+
+    <!-- Cheeks -->
+    <ellipse cx="30" cy="45" rx="4" ry="2"
+             fill="#E99B89" stroke="none"/>
+
+    <ellipse cx="70" cy="45" rx="4" ry="2"
+             fill="#E99B89" stroke="none"/>
+
+    <!-- Little paws -->
+    <ellipse cx="39" cy="73" rx="7" ry="5"
+             fill="#F4C38A"/>
+
+    <ellipse cx="61" cy="73" rx="7" ry="5"
+             fill="#F4C38A"/>
+
+    <!-- Welcoming hand -->
+    <path d="M10 72L22 67
+             Q27 65 33 69
+             L44 76H61
+             Q68 76 68 81
+             L83 70
+             Q89 66 92 71
+             Q95 75 89 80
+             L72 93
+             Q66 97 58 96
+             L34 91L19 94Z"
+          fill="#E8B59C"/>
+
+    <!-- Thumb outline -->
+    <path d="M44 76H61
+             Q68 76 68 81
+             Q68 85 62 85H47"
+          fill="none"/>
+
+    <!-- Dusty blue sleeve -->
+    <path d="M5 72L15 68L27 95L16 99
+             Q13 100 12 97
+             L4 77Q3 74 5 72Z"
+          fill="#86A6C3"/>
+
+    <!-- Sleeve button -->
+    <circle cx="17" cy="92" r="1.6"
+            fill="#F3E5C5" stroke="none"/>
+
+    <!-- Golden sparkles -->
+    <g fill="#E6BC70" stroke="none">
+
+        <path d="M89 15
+                 Q89 22 96 22
+                 Q89 22 89 29
+                 Q89 22 82 22
+                 Q89 22 89 15Z"/>
+
+        <path d="M10 32
+                 Q10 37 15 37
+                 Q10 37 10 42
+                 Q10 37 5 37
+                 Q10 37 10 32Z"/>
+
+    </g>
+
+</svg>
