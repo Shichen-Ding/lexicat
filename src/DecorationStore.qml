@@ -3,31 +3,33 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "Typography.js" as Typography
 
-Dialog {
+ColumnLayout {
     id: store
     objectName: "decorationStore"
     required property bool preview
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(360, parent.width - 24)
-    height: Math.min(implicitHeight, parent.height - 24)
-    title: qsTr("Decoration store")
-    modal: true
-    standardButtons: Dialog.Close
+    spacing: 18
+
+    PageHeading {
+        Layout.fillWidth: true
+        page: "store"
+        title: qsTr("Decoration store")
+    }
 
     component DecorationCard: SettingsCard {
         id: card
         required property bool hanging
         readonly property int sizePercent: hanging ? backend.moonSize : backend.bookSize
         readonly property int opacityPercent: hanging ? backend.moonOpacity : backend.bookOpacity
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: 320
+        Layout.fillHeight: true
         padding: 12
         contentItem: ColumnLayout {
             Item {
                 Layout.fillWidth: true
                 implicitHeight: store.preview || backend.booksUnlocked ? 123 : 82
                 Image {
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.centerIn: parent
                     source: card.hanging ? "qrc:/icons/shelf-moon.svg" : "qrc:/icons/shelf-books.svg"
                     sourceSize: card.hanging ? Qt.size(144, 120) : Qt.size(165, 123)
                     width: Math.min(parent.width, (card.hanging ? 96 : 110) * (appearance.visible ? card.sizePercent / 100 : 1))
@@ -63,26 +65,13 @@ Dialog {
         }
     }
 
-    contentItem: ColumnLayout {
-        TabBar {
-            id: tabs
-            Layout.fillWidth: true
-            TabButton { text: qsTr("Books") }
-            TabButton { objectName: "moonTab"; text: qsTr("Star and moon") }
-        }
-        ScrollView {
-            id: viewport
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 0
-            contentWidth: availableWidth
-            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-            clip: true
-            ColumnLayout {
-                width: viewport.availableWidth
-                DecorationCard { hanging: false; visible: tabs.currentIndex === 0 }
-                DecorationCard { hanging: true; visible: tabs.currentIndex === 1 }
-            }
-        }
+    GridLayout {
+        objectName: "decorationGrid"
+        Layout.fillWidth: true
+        columns: store.width >= 640 ? 2 : 1
+        columnSpacing: 16
+        rowSpacing: 16
+        DecorationCard { hanging: false }
+        DecorationCard { hanging: true }
     }
 }

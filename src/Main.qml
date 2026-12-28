@@ -159,12 +159,6 @@ ApplicationWindow {
         background: NoticeBackground {}
     }
 
-    DecorationStore {
-        id: store
-        preview: notebook.previewDecorations
-        background: NoticeBackground {}
-    }
-
     UpdateNotice { id: updateCard; objectName: "updateCard" }
     UpdateNotice {
         id: updatePreview
@@ -494,7 +488,7 @@ ApplicationWindow {
                         return Array.from(keys).concat(arrow)
                     return win.typing ? Array.from(keys).filter(key => /^(Ctrl|Alt|Meta)\+|^F\d+$/.test(key)) : keys
                 }
-                enabled: !notebook.settingsOpen && !store.visible && !shelfTool.visible && !linkedWordDrawer.visible
+                enabled: !notebook.settingsOpen && !shelfTool.visible && !linkedWordDrawer.visible
                     && (modelData.action !== "retry" || backend.status === "error")
                     && (!modelData.compactKey || (win.currentPage === "wordbook" && !win.typing
                         && notebook.wordNavigationAvailable && win.activeFocusItem?.parent !== railItems))
@@ -605,7 +599,7 @@ ApplicationWindow {
                 anchors.topMargin: win.headerMargin
                 readonly property int gap: win.shortWindow ? 3 : 7
                 readonly property int pitch: Math.min(win.navigationButtonSize + gap,
-                    Math.floor((storeButton.y - win.headerMargin - 4) / Math.max(1, railPages.count)))
+                    Math.floor((railSettings.y - win.headerMargin - 4) / Math.max(1, railPages.count)))
                 width: win.navigationButtonSize
                 height: pitch * railPages.count
                 z: 1
@@ -624,6 +618,7 @@ ApplicationWindow {
 
                     Button {
                         id: railButton
+                        objectName: modelData.page + "Button"
                         required property var modelData
                         required property int index
                         readonly property bool selected: win.currentPage === modelData.page
@@ -784,44 +779,6 @@ ApplicationWindow {
             Timer {
                 id: undoTimer
                 interval: 5000
-            }
-            ToolButton {
-                id: storeButton
-                objectName: "storeButton"
-                visible: !navigationRail.dragging
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: railSettings.top
-                anchors.bottomMargin: 4
-                width: 40
-                height: 40
-                display: AbstractButton.IconOnly
-                icon.source: "qrc:/icons/store.svg"
-                icon.color: store.visible ? win.accentColor : "#9898a2"
-                icon.width: win.navigationIconSize
-                icon.height: win.navigationIconSize
-                Accessible.name: store.title
-                hoverEnabled: true
-                ClickCursor {}
-                background: NavigationBackground {
-                    motionEnabled: navigationRail.motionEnabled
-                    pressed: storeButton.down
-                    hoverActive: storeButton.hovered || storeButton.visualFocus
-                    ink: storeButton.Material.rippleColor
-                }
-                HoverHandler {
-                    acceptedDevices: PointerDevice.Mouse
-                    onHoveredChanged: {
-                        if (hovered && win.active && !navigationRail.dragging)
-                            navigationTooltip.begin(storeButton, store.title)
-                        else
-                            navigationTooltip.leave(storeButton)
-                    }
-                }
-                onClicked: {
-                    navigationTooltip.suppress()
-                    backend.clearSuggestions()
-                    store.open()
-                }
             }
             ToolButton {
                 id: railSettings
@@ -1502,6 +1459,7 @@ ApplicationWindow {
                            : win.currentPage === "practice" ? exercises.height
                            : win.currentPage === "calendar" ? activityCalendar.height + activityCalendar.y - 8
                            : win.currentPage === "wordmap" ? wordMap.height
+                           : win.currentPage === "store" ? store.height
                            : win.currentPage === "dashboard" ? dashboard.height
                            : win.sentenceMode ? (win.analyzingSentence ? 0 : analysisResults.height) : contentColumn.height)
                           + 8
@@ -1541,6 +1499,15 @@ ApplicationWindow {
                         onWordLinkActivated: (word) => notebook.openWord(word)
                         onFamilyRequested: (family) => win.openWordFamily(family)
                         onStartFamilyRequested: (word) => win.startWordFamily(word)
+                    }
+
+                    Loader {
+                        id: store
+                        width: Math.min(win.pageWidth, page.width - 2 * win.pageMargin)
+                        x: (page.width - width) / 2
+                        y: 8
+                        active: win.currentPage === "store"
+                        sourceComponent: DecorationStore { preview: notebook.previewDecorations }
                     }
 
                     Loader {

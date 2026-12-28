@@ -9,7 +9,8 @@ QtObject {
         { page: "notepad", label: qsTr("Notepad"), experimental: true },
         { page: "practice", label: qsTr("Practice") },
         { page: "dashboard", label: qsTr("Dashboard") },
-        { page: "calendar", label: qsTr("Activity Calendar") }
+        { page: "calendar", label: qsTr("Activity Calendar") },
+        { page: "store", label: qsTr("Decoration store") }
     ]
     readonly property var ordered: {
         const saved = Array.from(backend.sidebarPreferences.order ?? [])

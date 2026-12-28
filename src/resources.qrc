@@ -17,6 +17,7 @@
         <file>icons/shelf-books.svg</file>
         <file>icons/shelf-moon.svg</file>
         <file>icons/store.svg</file>
+        <file>icons/store-filled.svg</file>
         <file>DecorationStore.qml</file>
         <file>DecorationAppearance.qml</file>
         <file>Mobile.qml</file>

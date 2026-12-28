@@ -1004,13 +1004,13 @@ private slots:
             QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, false)));
         QCOMPARE(pages().size(), 1);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
-        const QStringList defaults{"dictionary", "wordbook", "practice", "dashboard", "calendar"};
+        const QStringList defaults{"dictionary", "wordbook", "practice", "dashboard", "calendar", "store"};
         QCOMPARE(pages(), defaults);
         for (const QString &id : {QString("wordmap"), QString("notepad")}) {
             QVERIFY(QMetaObject::invokeMethod(model.data(), "setVisible", Q_ARG(QVariant, id), Q_ARG(QVariant, true)));
             QVERIFY(pages().contains(id));
         }
-        QCOMPARE(pages().size(), 7);
+        QCOMPARE(pages().size(), 8);
         QVERIFY(QMetaObject::invokeMethod(model.data(), "reset"));
         QCOMPARE(pages(), defaults);
     }
@@ -1515,19 +1515,34 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(toggle, "toggled"));
         QVERIFY(qAbs(cat->property("localTime").toDateTime().secsTo(QDateTime::currentDateTime())) < 5);
         QVERIFY(QMetaObject::invokeMethod(settings, "close"));
-        auto *store = root->findChild<QObject *>("decorationStore");
-        auto *storeButton = root->findChild<QQuickItem *>("storeButton");
-        auto *bookSwitch = root->findChild<QQuickItem *>("storeBooks");
-        QVERIFY(store && storeButton && bookSwitch);
-        QVERIFY(QMetaObject::invokeMethod(storeButton, "click"));
-        QTRY_VERIFY(store->property("opened").toBool());
+        QQuickItem *storeButton = nullptr;
+        QList<QQuickItem *> pending{rail};
+        while (!pending.isEmpty()) {
+            auto *item = pending.takeLast();
+            if (item->objectName() == "storeButton")
+                storeButton = item;
+            pending.append(item->childItems());
+        }
+        QVERIFY(storeButton && QMetaObject::invokeMethod(storeButton, "click"));
+        QCOMPARE(window->property("currentPage").toString(), QString("store"));
+        auto *store = root->findChild<QQuickItem *>("decorationStore");
+        QVERIFY(store && store->isVisible() && !shelf->isVisible());
+        auto *grid = store->findChild<QQuickItem *>("decorationGrid");
+        QVERIFY(grid);
+        QTRY_COMPARE(grid->property("columns").toInt(), 2);
+        window->resize(340, 480);
+        QTRY_COMPARE(grid->property("columns").toInt(), 1);
+        window->resize(820, 680);
+        QTRY_COMPARE(grid->property("columns").toInt(), 2);
+        auto *bookSwitch = store->findChild<QQuickItem *>("storeBooks");
+        QVERIFY(bookSwitch);
         QVERIFY(!bookSwitch->isEnabled());
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
         QTRY_VERIFY(bookSwitch->isEnabled());
         const auto lowerPosition = board->mapToScene(QPointF());
         const auto upperPosition = upper->mapToScene(QPointF());
         QVERIFY(QMetaObject::invokeMethod(bookSwitch, "click"));
-        QTRY_VERIFY(books->isVisible());
+        QTRY_VERIFY(backend.shelfBooks());
         QCOMPARE(books->width(), 66.0);
         QCOMPARE(books->opacity(), 0.45);
         QCOMPARE(backend.bookSlot(), 0);
@@ -1560,11 +1575,9 @@ private slots:
         QCOMPARE(board->mapToScene(QPointF()), lowerPosition);
         QCOMPARE(upper->mapToScene(QPointF()), upperPosition);
         QCOMPARE(board->opacity(), 0.28);
-        auto *moonTab = store->findChild<QQuickItem *>("moonTab");
-        QVERIFY(moonTab && QMetaObject::invokeMethod(moonTab, "click"));
         auto *moonSwitch = store->findChild<QQuickItem *>("storeMoon");
         QVERIFY(moonSwitch && QMetaObject::invokeMethod(moonSwitch, "click"));
-        QTRY_VERIFY(moon->isVisible());
+        QTRY_VERIFY(backend.shelfMoon());
         backend.setMoonSize(75);
         backend.setMoonOpacity(68);
         QCOMPARE(moon->width(), 72.0);
@@ -1580,10 +1593,11 @@ private slots:
         QCOMPARE(savedAppearance.bookSize(), 150);
         QCOMPARE(savedAppearance.bookOpacity(), 42);
         QVERIFY(QMetaObject::invokeMethod(bookSwitch, "click"));
-        QTRY_VERIFY(!books->isVisible());
+        QTRY_VERIFY(!backend.shelfBooks());
         QCOMPARE(board->mapToScene(QPointF()), lowerPosition);
         QCOMPARE(upper->mapToScene(QPointF()), upperPosition);
-        QVERIFY(QMetaObject::invokeMethod(store, "close"));
+        window->setProperty("currentPage", "dictionary");
+        QTRY_VERIFY(moon->isVisible() && !books->isVisible());
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
         QVERIFY(!shelf->isVisible());
