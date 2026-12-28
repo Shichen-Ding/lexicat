@@ -7,37 +7,33 @@ Popup {
     objectName: "shelfTool"
     required property bool preview
     readonly property string selectedKind: tabs.currentIndex === 2 ? picker.currentValue ?? "" : ""
-    readonly property bool showBooks: preview || backend.decorations.shelfBooks
-    readonly property bool showMoon: preview || backend.decorations.shelfMoon
-    readonly property bool showTrophy: preview || backend.decorations.shelfTrophy
-    readonly property bool showClock: preview || backend.decorations.shelfClock
-    readonly property bool showVase: preview || backend.decorations.shelfVase
-    readonly property bool showPumpkin: preview || backend.decorations.shelfPumpkin
-    readonly property bool showStack: preview || backend.decorations.shelfStack
-    readonly property bool showFigure: preview || backend.decorations.shelfFigure
-    readonly property bool showCharm: preview || backend.decorations.shelfCharm
-    readonly property bool showPinwheel: preview || backend.decorations.shelfPinwheel
-    readonly property bool showFan: preview || backend.decorations.shelfFan
-    readonly property var available: [
-        {key: "book", label: qsTr("Books"), shown: showBooks},
-        {key: "moon", label: qsTr("Star and moon"), shown: showMoon},
-        {key: "trophy", label: qsTr("Trophy"), shown: showTrophy},
-        {key: "clock", label: qsTr("Alarm clock"), shown: showClock},
-        {key: "vase", label: qsTr("Eucalyptus vase"), shown: showVase},
-        {key: "pumpkin", label: qsTr("Carved pumpkin"), shown: showPumpkin},
-        {key: "stack", label: qsTr("Book stack"), shown: showStack},
-        {key: "figure", label: qsTr("Lexicat figure"), shown: showFigure},
-        {key: "charm", label: qsTr("Teru teru bōzu"), shown: showCharm},
-        {key: "pinwheel", label: qsTr("Pinwheel"), shown: showPinwheel},
-        {key: "fan", label: qsTr("Fan"), shown: showFan},
-        {key: "chest", label: qsTr("Chest"), shown: preview || backend.decorations.shelfChest}
-    ].filter(item => item.shown)
+    required property var previewStored
+    readonly property var catalog: [
+        {key: "book", label: qsTr("Books"), toggle: "shelfBooks"},
+        {key: "moon", label: qsTr("Star and moon"), toggle: "shelfMoon"},
+        {key: "trophy", label: qsTr("Trophy"), toggle: "shelfTrophy"},
+        {key: "clock", label: qsTr("Alarm clock"), toggle: "shelfClock"},
+        {key: "vase", label: qsTr("Eucalyptus vase"), toggle: "shelfVase"},
+        {key: "pumpkin", label: qsTr("Carved pumpkin"), toggle: "shelfPumpkin"},
+        {key: "stack", label: qsTr("Book stack"), toggle: "shelfStack"},
+        {key: "figure", label: qsTr("Lexicat figure"), toggle: "shelfFigure"},
+        {key: "charm", label: qsTr("Teru teru bōzu"), toggle: "shelfCharm"},
+        {key: "pinwheel", label: qsTr("Pinwheel"), toggle: "shelfPinwheel"},
+        {key: "fan", label: qsTr("Fan"), toggle: "shelfFan"},
+        {key: "chest", label: qsTr("Chest"), toggle: "shelfChest"}
+    ]
+    function displayed(item) {
+        return preview ? !previewStored.includes(item.toggle) : backend.decorations[item.toggle]
+    }
+    readonly property var available: catalog.filter(item => displayed(item))
+    readonly property var stored: !preview && !backend.booksUnlocked ? []
+        : catalog.filter(item => item.key !== "chest" && !displayed(item))
     parent: Overlay.overlay
     modal: false
     dim: false
     focus: true
     closePolicy: Popup.NoAutoClose
-    Shortcut { sequence: "Escape"; enabled: tool.visible; onActivated: tool.close() }
+    Shortcut { sequence: "Escape"; enabled: tool.visible && tool.activeFocus; onActivated: tool.close() }
     padding: 12
     width: Math.min(310, parent.width - 16)
     height: Math.min(implicitHeight, parent.height - 16)

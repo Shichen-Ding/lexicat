@@ -1502,6 +1502,19 @@ private slots:
         };
         dragDecoration(books, chestCenter());
         QVERIFY(!books->isVisible() && chest->isVisible());
+        auto *picker = root->findChild<QObject *>("chestPicker");
+        QVERIFY(picker && !picker->property("visible").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, {}, chestCenter());
+        QTRY_VERIFY(picker->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        auto *place = root->findChild<QObject *>("chestPlacement");
+        QVERIFY(place);
+        QTRY_VERIFY(place->property("opened").toBool());
+        QVERIFY(!books->isVisible());
+        QTRY_COMPARE(window->activeFocusItem()->objectName(), QString("placeSlot0"));
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(books->isVisible() && !backend.decorations().value("shelfBooks").toBool());
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 0);
         auto *upperX = tool->findChild<QQuickItem *>("secondShelfPositionX");
         QVERIFY(upperX);
@@ -1786,8 +1799,36 @@ private slots:
         QCOMPARE(backend.decorations().value("chestSlot"), originalSlot);
         QCOMPARE(backend.decorations().value("moonSlot").toInt(), 0);
         QVERIFY(!Backend(dir.path()).decorations().value("shelfMoon").toBool());
-        backend.setDecoration("shelfMoon", true);
-        QVERIFY(moon->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, chestCenter());
+        QTRY_VERIFY(picker->property("opened").toBool());
+        auto *takeMoon = visualChild(window->contentItem(), "takeOutshelfMoon");
+        QVERIFY(takeMoon && takeMoon->isVisible());
+        QVERIFY(!visualChild(window->contentItem(), "takeOutshelfChest"));
+        QTest::mouseClick(window, Qt::LeftButton, {}, takeMoon->mapToScene(
+            QPointF(takeMoon->width() / 2, takeMoon->height() / 2)).toPoint());
+        QTRY_VERIFY(!picker->property("visible").toBool());
+        QTRY_VERIFY(place->property("opened").toBool());
+        QVERIFY(!moon->isVisible());
+        QVERIFY(!visualChild(window->contentItem(), "placeSlot10"));
+        auto *occupied = visualChild(window->contentItem(), "placeSlot4");
+        QVERIFY(occupied && !occupied->isVisible());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!place->property("visible").toBool());
+        QVERIFY(!moon->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, chestCenter());
+        QTRY_VERIFY(picker->property("opened").toBool());
+        takeMoon = visualChild(window->contentItem(), "takeOutshelfMoon");
+        QVERIFY(takeMoon && takeMoon->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, takeMoon->mapToScene(
+            QPointF(takeMoon->width()/2, takeMoon->height()/2)).toPoint());
+        QTRY_VERIFY(place->property("opened").toBool());
+        auto *freeSlot = visualChild(window->contentItem(), "placeSlot1");
+        QVERIFY(freeSlot && freeSlot->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, {}, freeSlot->mapToScene(
+            QPointF(freeSlot->width()/2, freeSlot->height()/2)).toPoint());
+        QTRY_VERIFY(moon->isVisible() && !books->isVisible());
+        QCOMPARE(backend.decorations().value("moonSlot").toInt(), 1);
+        QVERIFY(Backend(dir.path()).decorations().value("shelfMoon").toBool());
         QCOMPARE(moon->opacity(), 0.68);
         auto *pinwheel = root->findChild<QQuickItem *>("shelfPinwheel");
         auto *loader = pinwheel->findChild<QQuickItem *>("rotorLoader");

@@ -7,6 +7,7 @@ Item {
     required property bool motionEnabled
     required property ShelfDecoration chest
     signal storeRequested()
+    signal openRequested()
     readonly property bool canStore: dragging && decoration !== chest && chest.visible
         && chest.opacity > 0 && chest.width > 0
     // Test against the open silhouette, independent of the animated lid.
@@ -53,20 +54,14 @@ Item {
         id: targets
         model: placementLayer.visible && (placementLayer.dragging || placementLayer.showTargets)
             ? backend.decorationSlotCount(placementLayer.decoration.kind) : 0
-        Image {
+        SlotGuide {
             required property int index
-            readonly property int slot: Slots.id(index)
-            readonly property Item board: Slots.isFloor(slot) ? placementLayer.floorBoard
+            hanging: placementLayer.decoration.hanging
+            slot: Slots.id(index)
+            board: Slots.isFloor(slot) ? placementLayer.floorBoard
                 : Slots.upper(slot) ? placementLayer.second : placementLayer.first
             visible: board.visible && (placementLayer.dragging || slot !== placementLayer.decoration.slot)
                 && !(placementLayer.canStore && !placementLayer.decoration.hanging && slot === placementLayer.chest.slot)
-            width: Math.min(board.pitch, board.width * 64 / 290,
-                            placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)
-            height: width
-            x: board.slotCenter(slot, width, true) - width / 2
-            y: placementLayer.decoration.hanging ? board.boardBottom : board.boardTop - height
-            source: "qrc:/icons/shelf-slot.svg"
-            Accessible.ignored: true
             Rectangle {
                 anchors.fill: parent
                 visible: placementLayer.dragging && placementLayer.candidate === slot
@@ -110,23 +105,30 @@ Item {
     MouseArea {
         id: handle
         readonly property bool fan: placementLayer.decoration.kind === "fan"
-        activeFocusOnTab: fan
-        Accessible.ignored: !fan
-        Accessible.role: Accessible.CheckBox
-        Accessible.name: qsTr("Fan power")
-        Accessible.checked: backend.decorations.fanPower
-        Accessible.onPressAction: togglePower()
-        function togglePower() {
-            if (fan) backend.setDecoration("fanPower", backend.decorations.fanPower ? 0 : 1)
+        readonly property bool isChest: placementLayer.decoration === placementLayer.chest
+        activeFocusOnTab: fan || isChest
+        Accessible.ignored: !fan && !isChest
+        Accessible.role: isChest ? Accessible.Button : Accessible.CheckBox
+        Accessible.name: isChest ? qsTr("Chest") : qsTr("Fan power")
+        Accessible.checked: fan && backend.decorations.fanPower
+        Accessible.onPressAction: activate()
+        function activate() {
+            if (isChest) placementLayer.openRequested()
+            else if (fan) backend.setDecoration("fanPower", backend.decorations.fanPower ? 0 : 1)
+        }
+        function step(direction) {
+            if (fan) backend.setDecoration("fanRight", direction > 0 ? 1 : 0)
+            else if (isChest) backend.setDecoration("chestSlot", Slots.adjacent(
+                placementLayer.chest.slot, direction, backend.decorationSlotCount("chest"), backend.decorations))
         }
         Keys.onEscapePressed: focus = false
-        Keys.onLeftPressed: backend.setDecoration("fanRight", 0)
-        Keys.onRightPressed: backend.setDecoration("fanRight", 1)
-        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) togglePower() }
-        Keys.onReturnPressed: togglePower()
+        Keys.onLeftPressed: step(-1)
+        Keys.onRightPressed: step(1)
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) activate() }
+        Keys.onReturnPressed: activate()
         Rectangle {
             anchors.fill: parent
-            visible: handle.fan && handle.activeFocus && !placementLayer.dragging
+            visible: handle.activeFocus && !placementLayer.dragging
             color: "transparent"
             radius: 6
             border.color: theme.accent
@@ -152,9 +154,9 @@ Item {
         onPositionChanged: mouse => { if (pressed) placementLayer.updatePointer(mouse) }
         onReleased: mouse => {
             if (!placementLayer.dragging) {
-                if (fan && contains(Qt.point(mouse.x, mouse.y))) {
-                    forceActiveFocus(Qt.MouseFocusReason)
-                    togglePower()
+                if ((fan || isChest) && contains(Qt.point(mouse.x, mouse.y))) {
+                    if (fan) forceActiveFocus(Qt.MouseFocusReason)
+                    activate()
                 }
                 return
             }

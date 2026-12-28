@@ -170,6 +170,7 @@ ApplicationWindow {
     ShelfTool {
         id: shelfTool
         preview: notebook.previewDecorations
+        previewStored: shelfScene.previewStored
         background: NoticeBackground {}
     }
 
@@ -917,6 +918,10 @@ ApplicationWindow {
         }
         Item {
             id: shelfScene
+            function occupied(slot, hanging) {
+                return Array.from(children).some(item => item.slot === slot
+                    && item.hanging === hanging && item.visible)
+            }
             function usesEndSlot(slot) {
                 return Array.from(children).some(item => item.slot === slot && item.visible)
             }
@@ -932,7 +937,7 @@ ApplicationWindow {
             height: Math.max(0, scroll.height + mascot.footerSpace - mascot.floorMargin)
             DictionaryShelf {
                 id: primaryShelf
-                expanded: shelfScene.usesEndSlot(8)
+                expanded: placementPicker.visible || shelfScene.usesEndSlot(8)
                 objectName: "dictionaryShelf"
                 // The board can sit above Lexicat, including on narrow windows.
                 width: Math.min(290 * parent.mascotScale, parent.sceneWidth)
@@ -990,7 +995,7 @@ ApplicationWindow {
                 toggle: "shelfChest"
                 moving: chestPlacement.dragging
                 source: ""
-                readonly property bool opened: !!shelfScene.activeDrag?.nearChest
+                readonly property bool opened: chestPicker.visible || !!shelfScene.activeDrag?.nearChest
                 property real openness: opened ? 1 : 0
                 Behavior on openness {
                     enabled: navigationRail.motionEnabled
@@ -1013,7 +1018,7 @@ ApplicationWindow {
             }
             DictionaryShelf {
                 id: upperShelf
-                expanded: shelfScene.usesEndSlot(9)
+                expanded: placementPicker.visible || shelfScene.usesEndSlot(9)
                 second: true
                 objectName: "secondDictionaryShelf"
                 width: primaryShelf.width
@@ -1038,7 +1043,7 @@ ApplicationWindow {
                 else
                     backend.setDecoration(decoration.toggle, 0)
             }
-            showTargets: shelfTool.visible && !shelfScene.dragging
+            showTargets: shelfTool.visible && !shelfScene.dragging && !placementPicker.visible
                          && shelfTool.selectedKind === decoration.kind
             onPressCheck: mouse => {
                 if (shelfTool.visible || !recentLookups.visible) return
@@ -1061,7 +1066,35 @@ ApplicationWindow {
         SceneDrag { id: charmPlacement; decoration: shelfCharm }
         SceneDrag { id: pinwheelPlacement; decoration: shelfPinwheel }
         SceneDrag { id: fanPlacement; decoration: shelfFan }
-        SceneDrag { id: chestPlacement; decoration: shelfChest }
+        SceneDrag {
+            id: chestPlacement
+            decoration: shelfChest
+            onOpenRequested: chestPicker.open()
+        }
+        ChestPicker {
+            id: chestPicker
+            parent: shelfChest
+            items: shelfTool.stored
+            background: NoticeBackground {}
+            onSelected: item => {
+                placementPicker.entry = item
+                placementPicker.open()
+            }
+        }
+        ChestPlacement {
+            id: placementPicker
+            parent: shelfScene
+            first: primaryShelf
+            second: upperShelf
+            floorBoard: floorArea
+            onChosen: (item, slot) => {
+                backend.setDecoration(item.key + "Slot", slot)
+                if (notebook.previewDecorations)
+                    shelfScene.previewStored = shelfScene.previewStored.filter(toggle => toggle !== item.toggle)
+                else
+                    backend.setDecoration(item.toggle, 1)
+            }
+        }
 
         DictionaryMascot {
             id: mascot
@@ -1091,7 +1124,7 @@ ApplicationWindow {
 
             Rectangle {
                 objectName: "mascotGreeting"
-                visible: dialogue.running && !shelfScene.dragging && !shelfTool.visible
+                visible: dialogue.running && !shelfScene.dragging && !shelfTool.visible && !placementPicker.visible
                 readonly property real headX: mascot.width * (mascot.sleeping ? 90 : 85) / 155
                 width: Math.min(message.implicitWidth + 26, win.width - navigationRail.width - 16)
                 height: message.implicitHeight + 14
@@ -1838,6 +1871,7 @@ ApplicationWindow {
 
                                 ScrollView {
                                     id: recentLookups
+                                    opacity: placementPicker.visible ? 0.15 : 1
                                     width: parent.width
                                     objectName: "recentLookups"
                                     // Reserve the part above the footer, keeping a row usable in short windows.
