@@ -180,7 +180,7 @@ ColumnLayout {
         DecorationCard { kind: "stack"; suffix: "Stack"; label: qsTr("Book stack"); story: qsTr("A pile of books to read someday. The bottom one has been waiting for years.") }
         DecorationCard { kind: "figure"; suffix: "Figure"; label: qsTr("Lexicat figure"); story: qsTr("A tiny guardian for your shelves. Takes payment in sunbeams.") }
         DecorationCard { kind: "charm"; suffix: "Charm"; label: qsTr("Teru teru bōzu"); story: qsTr("A wish for clear skies, tied with a ribbon. Tap to set it swinging.") }
-        DecorationCard { kind: "pinwheel"; suffix: "Pinwheel"; label: qsTr("Pinwheel"); story: qsTr("Four little sails waiting for a breeze. Tap for a spin or turn on the fan.") }
+        DecorationCard { kind: "pinwheel"; suffix: "Pinwheel"; label: qsTr("Pinwheel"); story: qsTr("Four little sails waiting for a breeze. Tap for a spin or aim the fan at them.") }
         DecorationCard { kind: "fan"; suffix: "Fan"; label: qsTr("Fan"); story: qsTr("A summer breeze on demand. Tap to start or stop the fan.") }
         DecorationCard { kind: "chest"; suffix: "Chest"; label: qsTr("Chest"); story: qsTr("Somehow there is always room for one more treasure.") }
     }

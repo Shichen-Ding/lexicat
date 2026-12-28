@@ -60,7 +60,7 @@ The six floor targets share one pitch. Five use the side with more room. Standin
 
 | Object | Behaviour and state |
 | --- | --- |
-| Fan and pinwheel | Click the fan or press Space to toggle `fanPower`. Left and Right change `fanRight`. Escape, a double-click or clicking elsewhere clears focus. The pinwheel shares the window's paused `pinwheelAngle` across views and resumes at its previous angle. |
+| Fan and pinwheel | Click the fan or press Space to toggle `fanPower`. Left and Right change `fanRight`. Escape, a double-click or clicking elsewhere clears focus. The fan drives the pinwheel only when it faces the pinwheel’s horizontal center. The pinwheel shares the window's paused `pinwheelAngle` across views and resumes at its previous angle. |
 | Vase | The leaves pivot behind the stationary rim and settle after one short animation. Keep the foliage and ceramic SVGs aligned. |
 | Carved pumpkin | Click to toggle the yellow face overlay. The local `pumpkinLit` setting survives restart. |
 | Clock and weather charm | The clock has a selectable colour. The charm's ribbon knot follows the theme accent. |

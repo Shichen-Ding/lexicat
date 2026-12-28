@@ -95,6 +95,11 @@ ApplicationWindow {
         && (notebook.previewDecorations ? !shelfScene.previewStored.includes("shelfFan") : backend.decorations.shelfFan)
     readonly property bool fanMotion: fanRunning && navigationRail.motionEnabled && visible
         && visibility !== Window.Minimized
+    readonly property bool pinwheelMotion: {
+        if (!fanMotion || !(shelfPinwheel.visible || currentPage === "store")) return false
+        const dx = shelfPinwheel.x + shelfPinwheel.width / 2 - (shelfFan.x + shelfFan.width / 2)
+        return backend.decorations.fanRight ? dx > 0 : dx < 0
+    }
     // Keep one phase for the scene, drag preview and store, including across loader changes.
     readonly property real pinwheelAngle: (fanAngle + manualAngle) % 360
     property real fanAngle: 0
@@ -104,7 +109,7 @@ ApplicationWindow {
         to: 360
         duration: 2200
         loops: Animation.Infinite
-        paused: !win.fanMotion || !(shelfPinwheel.visible || win.currentPage === "store")
+        paused: !win.pinwheelMotion
     }
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
     readonly property bool rememberSentenceFallback: !!sentenceFallback && hasSentenceContext
@@ -740,7 +745,7 @@ ApplicationWindow {
                             radius: Math.max(11, Math.min(14, theme.radius))
                         }
                         readonly property bool showLock: isDashboard && (win.previewPage === "dashboard" || !backend.calendarUnlocked || backend.calendarNotice)
-                        icon.source: "qrc:/icons/" + (showLock ? "lock" : isDashboard ? "calendar" : modelData.page)
+                        icon.source: "qrc:/icons/" + (showLock ? "lock" : modelData.page)
                             + (selected ? "-filled.svg" : ".svg")
                         icon.color: selected || (moving && !isDashboard) ? win.accentColor : idleColor
                         Behavior on icon.color {

@@ -2,7 +2,7 @@ import QtQuick
 
 Image {
     id: art
-    readonly property bool spinning: visible && !!Window.window?.fanMotion
+    readonly property bool spinning: visible && (kind === "pinwheel" ? !!Window.window?.pinwheelMotion : !!Window.window?.fanMotion)
     readonly property bool powered: visible && !!Window.window?.fanRunning
     required property string kind
     readonly property bool hanging: !backend.canStandOnFloor(kind)

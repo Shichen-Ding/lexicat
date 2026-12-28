@@ -14,7 +14,7 @@ Column {
 
     PageHeading {
         width: parent.width
-        page: "calendar"
+        page: "dashboard"
         title: qsTr("Dashboard")
     }
 
@@ -77,14 +77,6 @@ Column {
                 }
             }
         }
-    }
-
-    Label {
-        width: parent.width
-        text: qsTr("Active days count each date you added or updated a word in your current Wordbook.")
-        color: win.textSecondary
-        font.pixelSize: dashboard.labelSize - 1
-        wrapMode: Text.Wrap
     }
 
     ActivityCalendar {

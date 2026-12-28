@@ -1905,10 +1905,24 @@ private slots:
         QTest::mouseClick(window, Qt::LeftButton, {}, QPoint(410, 80));
         QVERIFY(!fanHandle->hasActiveFocus());
         QVERIFY(backend.decorations().value("fanPower").toBool());
+        const auto dx = pinwheel->x() + pinwheel->width()/2 - (fan->x() + fan->width()/2);
+        QVERIFY(!qFuzzyIsNull(dx));
+        backend.setDecoration("fanRight", dx < 0);
         backend.setAnimationsEnabled(true);
         const bool motion = window->property("fanMotion").toBool();
-        if (motion)
-            QTRY_VERIFY(blades->rotation() > 0 && rotor->rotation() > 35);
+        if (motion) {
+            QTRY_VERIFY(blades->rotation() > 35);
+            QCOMPARE(rotor->rotation(), 0.0);
+            QVERIFY(!pinwheel->property("spinning").toBool());
+            backend.setDecoration("fanRight", dx > 0);
+            QTRY_VERIFY(rotor->rotation() > 35);
+            backend.setDecoration("fanRight", dx < 0);
+            const auto paused = rotor->rotation();
+            QTest::qWait(100);
+            QCOMPARE(rotor->rotation(), paused);
+            backend.setDecoration("fanRight", dx > 0);
+            QTRY_VERIFY(rotor->rotation() > paused);
+        }
         QTest::mouseClick(window, Qt::LeftButton, {}, center);
         QTRY_VERIFY(!backend.decorations().value("fanPower").toBool());
         QVERIFY(!pinwheel->property("spinning").toBool());
