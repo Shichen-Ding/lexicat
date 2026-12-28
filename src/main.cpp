@@ -60,7 +60,7 @@ protected:
                 interaction.start(350);
         }
 #endif
-        if (event->type() == QEvent::MouseButtonPress) {
+        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) {
             const auto *press = static_cast<QMouseEvent *>(event);
             if (press->button() == Qt::LeftButton)
                 QMetaObject::invokeMethod(window, "dismissToolbarFocus",

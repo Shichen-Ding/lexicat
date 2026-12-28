@@ -447,6 +447,7 @@ ApplicationWindow {
     }
 
     function dismissToolbarFocus(position) {
+        fanPlacement.releaseFocusAt(position)
         if (currentPage === "dictionary" && sentenceMode) {
             if (sentenceInput.activeFocus && !sentenceField.contains(sentenceField.mapFromItem(null, position)))
                 sentenceInput.focus = false
@@ -947,19 +948,19 @@ ApplicationWindow {
                 id: floorArea
                 objectName: "dictionaryFloor"
                 // Anchor the sixth slot to the mascot, even when it extends into the footer.
-                readonly property real extraWidth: Math.min(80 * mascot.width / 155,
-                    Math.max(0, parent.width - mascot.width - 12) / (backend.shelfSlots + 1))
                 readonly property real extraLeft: mascot.x - parent.x + mascot.width + 6
                 readonly property real leftRoom: Math.max(0, mascot.x - parent.x - 6)
-                readonly property real rightRoom: Math.max(0, parent.width - extraLeft - extraWidth)
-                width: Math.min(Math.max(leftRoom, rightRoom), backend.shelfSlots * 80 * mascot.width / 155)
-                x: leftRoom >= rightRoom ? leftRoom - width : parent.width - rightRoom
+                // If all six slots are to the right, reserve one equal share beside Lexicat.
+                readonly property real rightRoom: Math.max(0, parent.width - extraLeft)
+                    * backend.shelfSlots / (backend.shelfSlots + 1)
+                width: Math.min(Math.max(leftRoom, rightRoom), backend.shelfSlots * 80 * parent.mascotScale)
+                x: leftRoom >= rightRoom ? leftRoom - width : extraLeft + pitch
                 y: parent.height
                 readonly property real boardTop: y
                 readonly property real pitch: width / backend.shelfSlots
                 readonly property real artScale: Math.min(mascot.width / 155, pitch / 80)
                 function slotCenter(index, itemWidth, targeting = false) {
-                    if (index === 15) return extraLeft + extraWidth / 2
+                    if (index === 15) return extraLeft + pitch / 2
                     return x + (Slots.column(index) + 0.5) * pitch
                 }
             }

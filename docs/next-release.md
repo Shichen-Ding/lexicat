@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Drag decorations into the chest to put them away. Bring them back from the store. Save size and opacity defaults for each item. Shelves and floor slots follow Lexicat as you resize.
+- **Decoration store** Drag decorations into the chest to put them away. Bring them back from the store. The chest stays once added. Save size and opacity defaults for each item. Shelves and floor slots follow Lexicat as you resize.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

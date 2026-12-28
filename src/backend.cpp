@@ -4655,6 +4655,8 @@ void Backend::setDecoration(const QString &key, int value)
 {
     if (!m_decorations.contains(key) || m_decorations.value(key).toInt() == value)
         return;
+    if (key == "shelfChest" && !value)
+        return;
     const bool toggle = key.startsWith("shelf");
     if (toggle || key == "fanPower" || key == "fanRight" || key == "showShelf1" || key == "showShelf2") {
         if ((toggle && !m_booksUnlocked) || (value != 0 && value != 1))

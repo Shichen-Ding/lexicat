@@ -45,7 +45,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: card.label
                 font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
-                enabled: !store.preview && backend.booksUnlocked
+                enabled: !store.preview && backend.booksUnlocked && !(card.kind === "chest" && checked)
                 checked: store.preview || backend.decorations[card.toggle]
                 onToggled: backend.setDecoration(card.toggle, checked ? 1 : 0)
                 // Keep placement keyboard-accessible without permanent slot controls.
@@ -72,7 +72,9 @@ ColumnLayout {
                 id: description
                 text: store.preview ? qsTr("Previewing all decorations. Your collection is unchanged.")
                     : backend.booksUnlocked && card.kind === "chest"
-                        ? qsTr("Drop decorations into the chest to put them away. Turn them back on here.")
+                        ? (backend.decorations.shelfChest
+                            ? qsTr("Drop decorations into the chest to put them away. Turn them back on here.")
+                            : qsTr("Once added, the chest can be moved but cannot be removed."))
                     : backend.booksUnlocked ? (art.hanging ? qsTr("Hang beneath a shelf.") : qsTr("Place on a shelf or the floor."))
                     : qsTr("Save your first word in Wordbook to unlock.")
             }

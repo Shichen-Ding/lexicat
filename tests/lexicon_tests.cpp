@@ -1455,7 +1455,7 @@ private slots:
         QVERIFY(floorArea && floorArea->width() > 0);
         const auto floorTarget = floorArea->mapToScene(QPointF(floorArea->width() / 10, -20)).toPoint();
         const auto rightTarget = floorArea->parentItem()->mapToScene(QPointF(
-            floorArea->property("extraLeft").toReal() + floorArea->property("extraWidth").toReal() / 2,
+            floorArea->property("extraLeft").toReal() + floorArea->property("pitch").toReal() / 2,
             floorArea->y() - 30)).toPoint();
         dragDecoration(books, rightTarget);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 15);
@@ -1465,7 +1465,9 @@ private slots:
         QVERIFY(footer->isVisible() && footer->opacity() == 1);
         QVERIFY(books->mapToScene(QPointF(0, books->height())).y() + 9 <= footer->mapToScene(QPointF()).y());
         QCOMPARE(Backend(dir.path()).decorations().value("bookSlot").toInt(), 15);
+        const auto rightWidth = books->width();
         dragDecoration(books, floorTarget);
+        QCOMPARE(books->width(), rightWidth);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 10);
         QCOMPARE(books->y() + books->height(), floorArea->y());
         for (const auto key : {"moonSlot", "charmSlot"}) {
@@ -1701,6 +1703,9 @@ private slots:
             auto *toggle = store->findChild<QQuickItem *>(name);
             QVERIFY(toggle && QMetaObject::invokeMethod(toggle, "click"));
         }
+        QVERIFY(!store->findChild<QQuickItem *>("storeChest")->isEnabled());
+        backend.setDecoration("shelfChest", 0);
+        QVERIFY(Backend(dir.path()).decorations().value("shelfChest").toBool());
         const auto charmSlot = backend.decorations().value("charmSlot");
         const auto figureSlot = backend.decorations().value("figureSlot");
         backend.setDecoration("moonSlot", charmSlot.toInt());
@@ -1842,9 +1847,16 @@ private slots:
         QTest::qWait(80);
         QCOMPARE(rotor->rotation(), stopped);
         QTest::mouseClick(window, Qt::LeftButton, {}, center);
-        QCOMPARE(rotor->rotation(), stopped);
+        // A frame may already have advanced before mouseClick returns.
+        QVERIFY(rotor->rotation() >= stopped && rotor->rotation() - stopped < 20);
         if (motion)
             QTRY_VERIFY(rotor->rotation() > stopped);
+        QTest::mouseDClick(window, Qt::LeftButton, {}, center);
+        QTRY_VERIFY(!fanHandle->hasActiveFocus());
+        QTest::mouseClick(window, Qt::LeftButton, {}, center);
+        QVERIFY(fanHandle->hasActiveFocus());
+        QTest::mouseDClick(window, Qt::LeftButton, {}, QPoint(410, 80));
+        QVERIFY(!fanHandle->hasActiveFocus());
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
         QVERIFY(!shelf->isVisible());

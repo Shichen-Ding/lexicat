@@ -41,7 +41,7 @@ Item {
             const dx = Math.abs(pointer.x - target.x - target.width / 2)
             const dy = Math.abs(pointer.y - target.y - target.height / 2)
             const distance = dx * dx + dy * dy
-            if (dx <= target.hitWidth / 2 && dy <= target.height / 2 + 6 && distance < best) {
+            if (dx <= target.board.pitch / 2 && dy <= target.height / 2 + 6 && distance < best) {
                 best = distance
                 nearest = target.slot
             }
@@ -60,8 +60,7 @@ Item {
                 : Slots.upper(slot) ? placementLayer.second : placementLayer.first
             visible: board.visible && (placementLayer.dragging || slot !== placementLayer.decoration.slot)
                 && !(placementLayer.canStore && !placementLayer.decoration.hanging && slot === placementLayer.chest.slot)
-            readonly property real hitWidth: slot === 15 ? board.extraWidth : board.pitch
-            width: Math.min(hitWidth, board.width * 64 / 290,
+            width: Math.min(board.pitch, board.width * 64 / 290,
                             placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)
             height: width
             x: board.slotCenter(slot, width, true) - width / 2
@@ -94,13 +93,17 @@ Item {
         Accessible.ignored: true
     }
 
-    // Observe outside presses passively so the clicked control still receives them.
+    function releaseFocusAt(scenePosition) {
+        if (handle.activeFocus && !handle.contains(handle.mapFromItem(null, scenePosition)))
+            handle.focus = false
+    }
+
+    // Observe touch presses as well as the window's mouse events.
     TapHandler {
         parent: placementLayer.Window.window?.contentItem ?? null
         enabled: handle.fan && handle.activeFocus
         onPressedChanged: {
-            if (pressed && !handle.contains(handle.mapFromItem(parent, point.position)))
-                handle.focus = false
+            if (pressed) placementLayer.releaseFocusAt(point.scenePosition)
         }
     }
 
@@ -134,6 +137,11 @@ Item {
         height: placementLayer.decoration.height
         preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        TapHandler {
+            enabled: handle.fan
+            onDoubleTapped: Qt.callLater(handle.clearFanFocus)
+        }
+        function clearFanFocus() { focus = false }
         onPressed: mouse => {
             placementLayer.pressCheck(mouse)
             if (!mouse.accepted) return
