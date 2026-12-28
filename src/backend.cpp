@@ -4524,8 +4524,14 @@ void Backend::reloadAppearanceSettings()
             saved = (saved + 1) % capacity;
         occupied.insert(saved);
         decorations[slotKey] = saved;
-        decorations[prefix + "Size"] = qBound(25, m_appearanceSettings.value(prefix + "Size", size).toInt(), 150);
-        decorations[prefix + "Opacity"] = qBound(0, m_appearanceSettings.value(prefix + "Opacity", 60).toInt(), 100);
+        const auto defaults = m_appearanceSettings.value(prefix + "Default", QPoint(size, 60)).toPoint();
+        const int defaultSize = qBound(25, defaults.x(), 150);
+        const int defaultOpacity = qBound(0, defaults.y(), 100);
+        const int currentSize = qBound(25, m_appearanceSettings.value(prefix + "Size", defaultSize).toInt(), 150);
+        const int opacity = qBound(0, m_appearanceSettings.value(prefix + "Opacity", defaultOpacity).toInt(), 100);
+        decorations[prefix + "Size"] = currentSize;
+        decorations[prefix + "Opacity"] = opacity;
+        decorations[prefix + "AtDefault"] = currentSize == defaultSize && opacity == defaultOpacity;
     };
     load("book", "shelfBooks", 0);
     load("moon", "shelfMoon", 6, 80);
@@ -4621,6 +4627,25 @@ QString Backend::fanArtwork(const QString &accent, bool grille) const
     svg.replace("#62938D", color.darker(130).name().toLatin1());
     svg.replace("#416B66", color.darker(180).name().toLatin1());
     return "data:image/svg+xml;base64," + QString::fromLatin1(svg.toBase64());
+}
+
+void Backend::saveDecorationDefault(const QString &kind)
+{
+    if (!m_decorations.contains(kind + "AtDefault"))
+        return;
+    const QPoint appearance(m_decorations.value(kind + "Size").toInt(),
+                            m_decorations.value(kind + "Opacity").toInt());
+    m_appearanceSettings.setValue(kind + "Default", appearance);
+    resetDecorationAppearance(kind);
+}
+
+void Backend::resetDecorationAppearance(const QString &kind)
+{
+    if (!m_decorations.contains(kind + "AtDefault"))
+        return;
+    m_appearanceSettings.remove(kind + "Size");
+    m_appearanceSettings.remove(kind + "Opacity");
+    reloadAppearanceSettings();
 }
 
 void Backend::setDecoration(const QString &key, int value)

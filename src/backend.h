@@ -182,6 +182,8 @@ public:
     Q_INVOKABLE int decorationSlotCount(const QString &kind) const;
     int shelfSlots() const { return 5; }
     QVariantMap decorations() const { return m_decorations; }
+    Q_INVOKABLE void saveDecorationDefault(const QString &kind);
+    Q_INVOKABLE void resetDecorationAppearance(const QString &kind);
     Q_INVOKABLE void setDecoration(const QString &key, int value);
     QStringList clockColors() const;
     Q_INVOKABLE QString clockArtwork(int color) const;

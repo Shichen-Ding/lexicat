@@ -1617,6 +1617,28 @@ private slots:
         QCOMPARE(books->height(), 123.0);
         QCOMPARE(books->y() + books->height(), baseline);
         QCOMPARE(books->opacity(), 0.42);
+        auto *saveDefault = store->findChild<QQuickItem *>("bookSaveDefault");
+        auto *resetAppearance = store->findChild<QQuickItem *>("bookResetAppearance");
+        QVERIFY(saveDefault && resetAppearance && saveDefault->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(saveDefault, "click"));
+        QVERIFY(!saveDefault->isEnabled());
+        backend.setDecoration("bookSize", 35);
+        backend.setDecoration("bookOpacity", 0);
+        QVERIFY(resetAppearance->isEnabled());
+        {
+            Backend afterRestart(dir.path());
+            QCOMPARE(afterRestart.decorations().value("bookSize").toInt(), 35);
+            afterRestart.resetDecorationAppearance("book");
+            QCOMPARE(afterRestart.decorations().value("bookSize").toInt(), 150);
+            QCOMPARE(afterRestart.decorations().value("bookOpacity").toInt(), 42);
+            QCOMPARE(afterRestart.decorations().value("clockSize").toInt(), 30);
+            QCOMPARE(afterRestart.decorations().value("bookSlot").toInt(), 7);
+        }
+        backend.setDecoration("bookSize", 70);
+        QVERIFY(QMetaObject::invokeMethod(resetAppearance, "click"));
+        QCOMPARE(books->width(), 165.0);
+        QCOMPARE(books->opacity(), 0.42);
+        QVERIFY(!resetAppearance->isEnabled());
         QCOMPARE(board->mapToScene(QPointF()), lowerPosition);
         QCOMPARE(upper->mapToScene(QPointF()), upperPosition);
         QCOMPARE(board->opacity(), 0.28);

@@ -95,6 +95,25 @@ ColumnLayout {
     }
 
     RowLayout {
+        Layout.fillWidth: true
+        enabled: !backend.decorations[controls.prefix + "AtDefault"]
+        spacing: 0
+        Button {
+            objectName: controls.prefix + "ResetAppearance"
+            text: qsTr("Reset")
+            flat: true
+            onClicked: backend.resetDecorationAppearance(controls.prefix)
+        }
+        Item { Layout.fillWidth: true }
+        Button {
+            objectName: controls.prefix + "SaveDefault"
+            text: qsTr("Set as default")
+            flat: true
+            onClicked: backend.saveDecorationDefault(controls.prefix)
+        }
+    }
+
+    RowLayout {
         visible: controls.prefix === "clock"
         Layout.fillWidth: true
         SettingsCaption { text: qsTr("Clock colour") }
