@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 138" width="130" height="138">
+  <path d="M10 72V24Q10 5 30 5H100Q120 5 120 24V72Z" fill="#C5A17B"/>
+  <path d="M17 68V25Q17 12 32 12H98Q113 12 113 25V68Z" fill="#80634E"/>
+  <path d="M23 62V27Q23 18 35 18H95Q107 18 107 27V62Z" fill="#99755C"/>
+  <path d="M23 40H107" stroke="#80634E" stroke-width="1.4"/>
+  <rect x="56" y="0" width="18" height="10" rx="2" fill="#D7B57C"/>
+  <g transform="translate(0 18)">
+    <path d="M10 52H120L125 68H5Z" fill="#C5A17B"/>
+    <path d="M14 55H116L120 66H10Z" fill="#80634E"/>
+    <rect x="5" y="66" width="120" height="54" rx="3" fill="#B99578"/>
+    <path d="M5 90H125" stroke="#99755C" stroke-width="1.5"/>
+    <path d="M20 66H32V120H20Z M98 66H110V120H98Z" fill="#AD8967"/>
+    <rect x="5" y="66" width="120" height="5" fill="#C5A17B"/>
+    <rect x="5" y="115" width="120" height="5" rx="2" fill="#99755C"/>
+    <rect x="53" y="67" width="24" height="23" rx="3" fill="#D7B57C"/>
+    <circle cx="65" cy="76" r="3" fill="#80634E"/>
+    <path d="M63.5 77H66.5L68 83H62Z" fill="#80634E"/>
+    <g fill="#D7B57C">
+      <circle cx="26" cy="78" r="1.8"/>
+      <circle cx="26" cy="106" r="1.8"/>
+      <circle cx="104" cy="78" r="1.8"/>
+      <circle cx="104" cy="106" r="1.8"/>
+    </g>
+  </g>
+</svg>

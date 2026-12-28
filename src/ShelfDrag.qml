@@ -4,6 +4,19 @@ import "ShelfSlots.js" as Slots
 Item {
     id: placementLayer
     required property ShelfDecoration decoration
+    required property bool motionEnabled
+    required property ShelfDecoration chest
+    signal storeRequested()
+    readonly property bool canStore: dragging && decoration !== chest && chest.visible
+        && chest.opacity > 0 && chest.width > 0
+    // Test against the open silhouette, independent of the animated lid.
+    function insideChest(margin) {
+        return pointer.x >= chest.x - margin && pointer.x <= chest.x + chest.width + margin
+            && pointer.y >= chest.y - chest.height * 0.38 - margin
+            && pointer.y <= chest.y + chest.height + margin
+    }
+    readonly property bool nearChest: canStore && insideChest(Math.min(18, chest.width / 3))
+    readonly property bool overChest: canStore && insideChest(0)
     required property Item floorBoard
     required property DictionaryShelf first
     required property DictionaryShelf second
@@ -46,6 +59,7 @@ Item {
             readonly property Item board: Slots.isFloor(slot) ? placementLayer.floorBoard
                 : Slots.upper(slot) ? placementLayer.second : placementLayer.first
             visible: board.visible && (placementLayer.dragging || slot !== placementLayer.decoration.slot)
+                && !(placementLayer.canStore && !placementLayer.decoration.hanging && slot === placementLayer.chest.slot)
             readonly property real hitWidth: slot === 15 ? board.extraWidth : board.pitch
             width: Math.min(hitWidth, board.width * 64 / 290,
                             placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)
@@ -71,7 +85,12 @@ Item {
         height: placementLayer.decoration.height
         x: placementLayer.pointer.x - width / 2
         y: placementLayer.pointer.y - height / 2
-        opacity: 0.75
+        opacity: placementLayer.overChest ? 0.5 : 0.75
+        scale: placementLayer.overChest ? 0.65 : 1
+        Behavior on scale {
+            enabled: placementLayer.motionEnabled && placementLayer.dragging
+            NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+        }
         Accessible.ignored: true
     }
 
@@ -132,7 +151,9 @@ Item {
                 return
             }
             placementLayer.updatePointer(mouse)
-            if (placementLayer.candidate >= 0)
+            if (placementLayer.overChest)
+                placementLayer.storeRequested()
+            else if (placementLayer.candidate >= 0)
                 backend.setDecoration(placementLayer.decoration.kind + "Slot", placementLayer.candidate)
             placementLayer.dragging = false
         }

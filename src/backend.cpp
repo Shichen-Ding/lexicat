@@ -4544,6 +4544,7 @@ void Backend::reloadAppearanceSettings()
     load("charm", "shelfCharm", 4, 30);
     load("pinwheel", "shelfPinwheel", 2, 50);
     load("fan", "shelfFan", 9, 70);
+    load("chest", "shelfChest", 11, 50);
     decorations["showShelf1"] = m_appearanceSettings.value("showShelf1", true).toBool();
     decorations["showShelf2"] = m_appearanceSettings.value("showShelf2", true).toBool();
     decorations["fanPower"] = m_appearanceSettings.value("fanPower", false).toBool();

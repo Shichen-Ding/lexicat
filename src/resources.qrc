@@ -16,6 +16,8 @@
         <file>icons/shelf-pumpkin.svg</file>
         <file>icons/shelf-stack.svg</file>
         <file>icons/shelf-figure.svg</file>
+        <file>icons/shelf-chest.svg</file>
+        <file>icons/shelf-chest-open.svg</file>
         <file>icons/shelf-pinwheel.svg</file>
         <file>ShelfSlots.js</file>
         <file>icons/shelf-fan.svg</file>

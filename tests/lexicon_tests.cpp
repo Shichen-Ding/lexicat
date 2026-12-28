@@ -1493,6 +1493,14 @@ private slots:
         backend.setDecoration("moonSize", 60);
         QCOMPARE(books->x() + books->width() / 2, moon->x() + moon->width() / 2);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 0);
+        auto *chest = root->findChild<QQuickItem *>("shelfChest");
+        QVERIFY(chest && chest->isVisible());
+        const auto chestCenter = [&] {
+            return chest->mapToScene(QPointF(chest->width()/2, chest->height()/2)).toPoint();
+        };
+        dragDecoration(books, chestCenter());
+        QVERIFY(!books->isVisible() && chest->isVisible());
+        QCOMPARE(backend.decorations().value("bookSlot").toInt(), 0);
         auto *upperX = tool->findChild<QQuickItem *>("secondShelfPositionX");
         QVERIFY(upperX);
         for (const auto *name : {"shelfPositionX", "secondShelfPositionX"}) {
@@ -1689,7 +1697,7 @@ private slots:
         backend.setDecoration("moonOpacity", 68);
         QCOMPARE(moon->width(), 72.0);
         QCOMPARE(moon->opacity(), 0.68);
-        for (const auto *name : {"storeTrophy", "storeClock", "storeVase", "storePumpkin", "storeStack", "storeFigure", "storeCharm", "storePinwheel"}) {
+        for (const auto *name : {"storeTrophy", "storeClock", "storeVase", "storePumpkin", "storeStack", "storeFigure", "storeCharm", "storePinwheel", "storeChest"}) {
             auto *toggle = store->findChild<QQuickItem *>(name);
             QVERIFY(toggle && QMetaObject::invokeMethod(toggle, "click"));
         }
@@ -1752,6 +1760,30 @@ private slots:
             QVERIFY(art && art->isVisible());
             QTRY_COMPARE(art->property("status").toInt(), 1);
         }
+        QVERIFY(chest->isVisible());
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QSignalSpy layoutFrame(window, &QQuickWindow::afterAnimating);
+        window->update();
+        QTRY_VERIFY(!layoutFrame.isEmpty());
+        const auto originalSlot = backend.decorations().value("chestSlot");
+        const auto moonCenter = moon->mapToScene(QPointF(moon->width()/2, moon->height()/2)).toPoint();
+        const auto nearChest = chestCenter() - QPoint(qRound(chest->width()/2) + 6, 0);
+        QTest::mousePress(window, Qt::LeftButton, {}, moonCenter);
+        QTest::mouseMove(window, nearChest);
+        QVERIFY(chest->parentItem()->property("dragging").toBool());
+        QTRY_VERIFY(chest->property("opened").toBool());
+        QTest::mouseMove(window, QPoint(410, 80));
+        QVERIFY(!chest->property("opened").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, {}, QPoint(410, 80));
+        QVERIFY(moon->isVisible());
+        dragDecoration(moon, chestCenter());
+        QVERIFY(!moon->isVisible() && !chest->property("opened").toBool());
+        QCOMPARE(backend.decorations().value("chestSlot"), originalSlot);
+        QCOMPARE(backend.decorations().value("moonSlot").toInt(), 0);
+        QVERIFY(!Backend(dir.path()).decorations().value("shelfMoon").toBool());
+        backend.setDecoration("shelfMoon", true);
+        QVERIFY(moon->isVisible());
+        QCOMPARE(moon->opacity(), 0.68);
         auto *pinwheel = root->findChild<QQuickItem *>("shelfPinwheel");
         auto *loader = pinwheel->findChild<QQuickItem *>("rotorLoader");
         QVERIFY(loader);

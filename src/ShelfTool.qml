@@ -29,7 +29,8 @@ Popup {
         {key: "figure", label: qsTr("Lexicat figure"), shown: showFigure},
         {key: "charm", label: qsTr("Teru teru bōzu"), shown: showCharm},
         {key: "pinwheel", label: qsTr("Pinwheel"), shown: showPinwheel},
-        {key: "fan", label: qsTr("Fan"), shown: showFan}
+        {key: "fan", label: qsTr("Fan"), shown: showFan},
+        {key: "chest", label: qsTr("Chest"), shown: preview || backend.decorations.shelfChest}
     ].filter(item => item.shown)
     parent: Overlay.overlay
     modal: false

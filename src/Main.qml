@@ -92,7 +92,7 @@ ApplicationWindow {
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
     readonly property bool fanRunning: backend.decorations.fanPower
         && Slots.available(backend.decorations.fanSlot, backend.decorations)
-        && (backend.decorations.shelfFan || notebook.previewDecorations)
+        && (notebook.previewDecorations ? !shelfScene.previewStored.includes("shelfFan") : backend.decorations.shelfFan)
     readonly property bool fanMotion: fanRunning && navigationRail.motionEnabled && visible
         && visibility !== Window.Minimized
     // Keep one phase for the scene, drag preview and store, including across loader changes.
@@ -936,12 +936,13 @@ ApplicationWindow {
                 // The board can sit above Lexicat, including on narrow windows.
                 width: Math.min(290 * parent.mascotScale, parent.sceneWidth)
             }
-            readonly property bool dragging: placement.dragging || moonPlacement.dragging
-                || trophyPlacement.dragging || clockPlacement.dragging
-                || vasePlacement.dragging || pumpkinPlacement.dragging
-                || stackPlacement.dragging || figurePlacement.dragging || charmPlacement.dragging
-                || pinwheelPlacement.dragging || fanPlacement.dragging
-            // Reserve the larger free stretch beside Lexicat. Only the guides paint a floor.
+            property ShelfDrag activeDrag: null
+            readonly property bool dragging: activeDrag !== null
+            property var previewStored: []
+            Connections {
+                target: notebook
+                function onPreviewDecorationsChanged() { shelfScene.previewStored = [] }
+            }
             Item {
                 id: floorArea
                 objectName: "dictionaryFloor"
@@ -967,7 +968,8 @@ ApplicationWindow {
                 required property string toggle
                 objectName: toggle
                 shelf: Slots.isFloor(slot) ? floorArea : Slots.upper(slot) ? upperShelf : primaryShelf
-                visible: shelf.visible && (notebook.previewDecorations || backend.decorations[toggle])
+                visible: shelf.visible && (notebook.previewDecorations
+                    ? !shelfScene.previewStored.includes(toggle) : backend.decorations[toggle])
                 opacity: moving ? 0 : alphaPercent / 100
             }
             Ornament { id: shelfBooks; kind: "book"; toggle: "shelfBooks"; moving: placement.dragging }
@@ -981,6 +983,33 @@ ApplicationWindow {
             Ornament { id: shelfCharm; kind: "charm"; toggle: "shelfCharm"; moving: charmPlacement.dragging }
             Ornament { id: shelfPinwheel; kind: "pinwheel"; toggle: "shelfPinwheel"; moving: pinwheelPlacement.dragging }
             Ornament { id: shelfFan; kind: "fan"; toggle: "shelfFan"; moving: fanPlacement.dragging }
+            Ornament {
+                id: shelfChest
+                kind: "chest"
+                toggle: "shelfChest"
+                moving: chestPlacement.dragging
+                source: ""
+                readonly property bool opened: !!shelfScene.activeDrag?.nearChest
+                property real openness: opened ? 1 : 0
+                Behavior on openness {
+                    enabled: navigationRail.motionEnabled
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                }
+                Image {
+                    anchors.fill: parent
+                    source: visible ? "qrc:/icons/shelf-chest.svg" : ""
+                    opacity: 1 - shelfChest.openness
+                    Accessible.ignored: true
+                }
+                Image {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: parent.height * (1 + 0.38 * shelfChest.openness)
+                    source: visible ? "qrc:/icons/shelf-chest-open.svg" : ""
+                    opacity: shelfChest.openness
+                    Accessible.ignored: true
+                }
+            }
             DictionaryShelf {
                 id: upperShelf
                 expanded: shelfScene.usesEndSlot(9)
@@ -996,6 +1025,18 @@ ApplicationWindow {
             first: primaryShelf
             second: upperShelf
             floorBoard: floorArea
+            motionEnabled: navigationRail.motionEnabled
+            chest: shelfChest
+            onDraggingChanged: {
+                if (dragging) shelfScene.activeDrag = this
+                else if (shelfScene.activeDrag === this) shelfScene.activeDrag = null
+            }
+            onStoreRequested: {
+                if (notebook.previewDecorations)
+                    shelfScene.previewStored = shelfScene.previewStored.concat(decoration.toggle)
+                else
+                    backend.setDecoration(decoration.toggle, 0)
+            }
             showTargets: shelfTool.visible && !shelfScene.dragging
                          && shelfTool.selectedKind === decoration.kind
             onPressCheck: mouse => {
@@ -1019,6 +1060,7 @@ ApplicationWindow {
         SceneDrag { id: charmPlacement; decoration: shelfCharm }
         SceneDrag { id: pinwheelPlacement; decoration: shelfPinwheel }
         SceneDrag { id: fanPlacement; decoration: shelfFan }
+        SceneDrag { id: chestPlacement; decoration: shelfChest }
 
         DictionaryMascot {
             id: mascot
