@@ -32,7 +32,7 @@ The QML Canvas uses a shared 155 × 115 coordinate system. The lamp, book and sl
 
 [DictionaryShelf.qml](../src/DictionaryShelf.qml) maps saved percentage pairs to a 997 × 450 reference scene at a mascot width of 155. The defaults are `(100, 82)` and `(100, 55)`. X ranges from 0 to 120 and Y from 0 to 100. At X = 120 the shelf's left edge aligns with the mascot's left edge when space permits. Scale offsets with the mascot and clamp to the scene edges. [ShelfDecoration.qml](../src/ShelfDecoration.qml) positions each item as a sibling of its board so removing an item cannot move the board.
 
-[ShelfSlots.js](../src/ShelfSlots.js) maps visual order to saved IDs. Preserve these IDs when extending the layout. Older profiles use four columns per board. The fifth appears when an end slot is occupied or while choosing a destination from the chest.
+[ShelfSlots.js](../src/ShelfSlots.js) maps visual order to saved IDs. Preserve these IDs when extending the layout. Both boards always use five equal columns, including while dragging and choosing a destination from the chest. Compact windows reserve space for the highest visible decoration or board below Recent.
 
 | Surface | Slot IDs in visual order | Accepted items |
 | --- | --- | --- |

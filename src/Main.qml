@@ -924,9 +924,6 @@ ApplicationWindow {
                 return Array.from(children).some(item => item.slot === slot
                     && item.hanging === hanging && item.visible)
             }
-            function usesEndSlot(slot) {
-                return Array.from(children).some(item => item.slot === slot && item.visible)
-            }
             readonly property real mascotLeft: mascot.x - x
             readonly property real mascotScale: mascot.width / 155
             readonly property real sceneWidth: parent.width - x
@@ -939,7 +936,6 @@ ApplicationWindow {
             height: Math.max(0, scroll.height + mascot.footerSpace - mascot.floorMargin)
             DictionaryShelf {
                 id: primaryShelf
-                expanded: placementPicker.visible || shelfScene.usesEndSlot(8)
                 objectName: "dictionaryShelf"
                 // The board can sit above Lexicat, including on narrow windows.
                 width: Math.min(290 * parent.mascotScale, parent.sceneWidth)
@@ -966,7 +962,7 @@ ApplicationWindow {
                 readonly property real boardTop: y
                 readonly property real pitch: width / backend.shelfSlots
                 readonly property real artScale: Math.min(mascot.width / 155, pitch / 80)
-                function slotCenter(index, itemWidth, targeting = false) {
+                function slotCenter(index, itemWidth) {
                     if (index === 15) return extraLeft + pitch / 2
                     return x + (Slots.column(index) + 0.5) * pitch
                 }
@@ -1075,7 +1071,6 @@ ApplicationWindow {
             }
             DictionaryShelf {
                 id: upperShelf
-                expanded: placementPicker.visible || shelfScene.usesEndSlot(9)
                 second: true
                 objectName: "secondDictionaryShelf"
                 width: primaryShelf.width
@@ -1952,9 +1947,24 @@ ApplicationWindow {
                                     objectName: "recentLookups"
                                     // Reserve the part above the footer, keeping a row usable in short windows.
                                     readonly property real viewportHeight: Math.max(0, page.height - contentColumn.y - y - 10)
-                                    readonly property real reserved: Math.max(0, mascot.height + mascot.anchors.bottomMargin
-                                                                              - mascot.footerSpace)
-                                    height: viewportHeight - Math.min(reserved, Math.max(0, viewportHeight - 40))
+                                    readonly property real reserved: {
+                                        let bottomSpace = mascot.height + mascot.anchors.bottomMargin
+                                        if (win.compact && shelfScene.visible) {
+                                            for (const item of shelfScene.children) {
+                                                if (item.visible)
+                                                    bottomSpace = Math.max(bottomSpace, mascot.floorMargin + shelfScene.height - item.y)
+                                            }
+                                        }
+                                        return Math.max(0, bottomSpace - mascot.footerSpace)
+                                    }
+                                    height: {
+                                        const room = Math.max(40, viewportHeight - reserved)
+                                        const row = win.compact ? historyItems.itemAt(0)?.height : 0
+                                        if (!row) return Math.min(viewportHeight, room)
+                                        const gap = recentEntries.spacing
+                                        const rows = Math.max(1, Math.floor((room + gap) / (row + gap)))
+                                        return Math.min(viewportHeight, rows * (row + gap) - gap)
+                                    }
                                     contentWidth: availableWidth
                                     contentHeight: recentEntries.implicitHeight
                                     clip: true
@@ -1967,6 +1977,7 @@ ApplicationWindow {
                                         spacing: 8
 
                                         Repeater {
+                                            id: historyItems
                                             model: backend.history
 
                                             delegate: Rectangle {
