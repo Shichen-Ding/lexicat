@@ -1,0 +1,52 @@
+name: ⚙️ Propose a development quest
+description: Propose a scoped feature, bug fix, test or engineering improvement.
+title: '[Development] '
+labels:
+- development
+- guild-proposal
+body:
+- type: markdown
+  attributes:
+    value: Welcome to the Lexicat Guild! 🐈 Read [the Development contribution call](https://github.com/Shichen-Ding/lexicat/issues/13) first. This is a public proposal, not an assigned quest; please leave out personal data, credentials and API keys. If a quest already exists for your idea, comment there instead. Once a maintainer approves your proposal it can appear on the Guild Quest Board.
+- type: input
+  id: feature
+  attributes:
+    label: Feature or technical area
+    description: What part of Lexicat would this affect?
+  validations:
+    required: true
+- type: textarea
+  id: motivation
+  attributes:
+    label: Motivation and current behavior
+    description: What problem are you solving? Provide a link to an existing bug report or proposal if relevant.
+  validations:
+    required: true
+- type: textarea
+  id: approach
+  attributes:
+    label: Proposed approach
+    description: Briefly outline an implementation plan. For mobile or experimental ideas, respect the scope in the Development contribution call and ask for approval before large changes.
+  validations:
+    required: true
+- type: textarea
+  id: scope
+  attributes:
+    label: Scope and non-goals
+    description: Which features or files are in scope? What should remain unchanged?
+  validations:
+    required: true
+- type: textarea
+  id: done
+  attributes:
+    label: Completion criteria
+    description: Describe the outcome and concrete tests or verification that would demonstrate success.
+  validations:
+    required: true
+- type: textarea
+  id: platform
+  attributes:
+    label: Testing environment / dependencies
+    description: Platform, device or simulator, build requirements, or relevant limitations.
+  validations:
+    required: false

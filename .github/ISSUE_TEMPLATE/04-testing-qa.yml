@@ -1,0 +1,65 @@
+name: 🔍 Report a bug or QA finding
+description: Report a reproducible bug, performance regression or visual/linguistic issue.
+title: '[QA] '
+labels:
+- testing & quality assurance
+- guild-proposal
+body:
+- type: markdown
+  attributes:
+    value: Welcome to the Lexicat Guild! 🐈 Read [the Testing & Quality Assurance contribution call](https://github.com/Shichen-Ding/lexicat/issues/12) first. This is a public proposal, not an assigned quest; please leave out personal data, credentials and API keys. If a quest already exists for your idea, comment there instead. Once a maintainer approves your proposal it can appear on the Guild Quest Board.
+- type: dropdown
+  id: track
+  attributes:
+    label: Testing track
+    description: Choose the area that best fits.
+    options:
+    - Performance & Resource Usage
+    - Functional & Compatibility Testing
+    - Visual & Interaction Quality
+    - Linguistic Quality
+  validations:
+    required: true
+- type: input
+  id: version_platform
+  attributes:
+    label: Lexicat version and platform
+    description: Include the app version, operating system and device if relevant.
+    placeholder: Windows 11, Lexicat v0.2.4
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce or test workload
+    description: Describe the exact steps and any relevant setup; use a disposable profile for sync or Wordbook testing.
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: Expected behavior
+    description: What should happen?
+  validations:
+    required: true
+- type: textarea
+  id: actual
+  attributes:
+    label: Actual behavior
+    description: What happened? For performance, indicate idle vs active, workload, and measurements.
+  validations:
+    required: true
+- type: textarea
+  id: evidence
+  attributes:
+    label: Screenshots, logs or measurements
+    description: Attach any useful evidence. Redact personal data and credentials; don't upload private Wordbooks.
+  validations:
+    required: false
+- type: textarea
+  id: suggestion
+  attributes:
+    label: Optional suspected cause or improvement
+    description: Evidence-based reports are valuable even if you cannot write code.
+  validations:
+    required: false

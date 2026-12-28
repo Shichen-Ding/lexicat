@@ -1,0 +1,80 @@
+name: 🎨 Design a decoration
+description: Propose an original Lexicat decoration, including SVGs and interactions.
+title: '[Decoration] '
+labels:
+- design & illustration
+- guild-proposal
+body:
+- type: markdown
+  attributes:
+    value: Welcome to the Lexicat Guild! 🐈 Read [the Design & Illustration contribution call](https://github.com/Shichen-Ding/lexicat/issues/10) first. This is a public proposal, not an assigned quest; please leave out personal data, credentials and API keys. If a quest already exists for your idea, comment there instead. Once a maintainer approves your proposal it can appear on the Guild Quest Board.
+- type: input
+  id: object_name
+  attributes:
+    label: Object name
+    description: What should this little object be called?
+  validations:
+    required: true
+- type: input
+  id: designer
+  attributes:
+    label: Designer GitHub username
+    description: Who created the design? If it is accepted and added to Lexicat, this username will appear in the object description.
+    placeholder: your-github-username
+  validations:
+    required: true
+- type: dropdown
+  id: placement
+  attributes:
+    label: Placement
+    description: Where should the decoration live?
+    options:
+    - Standing — floor or shelf
+    - Hanging — underside of shelf
+    - Wall — proposed, not supported yet
+  validations:
+    required: true
+- type: textarea
+  id: default_svg
+  attributes:
+    label: SVG — default state
+    description: Paste your complete original SVG here. If still proposing the idea, submit the concept first and supply the SVG when ready.
+    render: svg
+  validations:
+    required: false
+- type: textarea
+  id: extra_svg
+  attributes:
+    label: SVG — additional state(s)
+    description: For objects with different appearances (such as open and closed), label each state. Paste more SVGs or attach links/previews.
+  validations:
+    required: false
+- type: textarea
+  id: description
+  attributes:
+    label: Item description
+    description: Write one or two playful lines describing the object, like a description in a game.
+  validations:
+    required: true
+- type: textarea
+  id: interaction
+  attributes:
+    label: Interaction
+    description: What happens when the user clicks or interacts with it? How might it respond to other objects?
+  validations:
+    required: false
+- type: input
+  id: unlock
+  attributes:
+    label: Optional unlock condition
+    description: If measurable, specify what counts and the threshold.
+    placeholder: Save 25 distinct words
+  validations:
+    required: false
+- type: textarea
+  id: preview
+  attributes:
+    label: Preview or sketch
+    description: Attach a screenshot, sketch or short recording here if you have one.
+  validations:
+    required: false

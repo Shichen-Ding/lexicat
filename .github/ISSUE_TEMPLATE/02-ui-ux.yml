@@ -1,0 +1,45 @@
+name: 🖼️ Improve UI/UX
+description: Propose a focused interface, accessibility or interaction improvement.
+title: '[Design] '
+labels:
+- design & illustration
+- guild-proposal
+body:
+- type: markdown
+  attributes:
+    value: Welcome to the Lexicat Guild! 🐈 Read [the Design & Illustration contribution call](https://github.com/Shichen-Ding/lexicat/issues/10) first. This is a public proposal, not an assigned quest; please leave out personal data, credentials and API keys. If a quest already exists for your idea, comment there instead. Once a maintainer approves your proposal it can appear on the Guild Quest Board.
+- type: input
+  id: screen
+  attributes:
+    label: Screen or interaction
+    description: Which area should be improved? e.g. Practice → Sentence Writing.
+  validations:
+    required: true
+- type: textarea
+  id: current
+  attributes:
+    label: Current experience
+    description: What feels confusing, awkward, inconsistent or inaccessible? Screenshots are welcome.
+  validations:
+    required: true
+- type: textarea
+  id: proposal
+  attributes:
+    label: Proposed improvement
+    description: Explain your idea, especially the learner experience and how the interaction should behave.
+  validations:
+    required: true
+- type: textarea
+  id: mockup
+  attributes:
+    label: Mockup or preview
+    description: Attach sketches, SVGs, annotated screenshots or examples. Design-only contributions are welcome.
+  validations:
+    required: false
+- type: textarea
+  id: done
+  attributes:
+    label: How we'll know it works
+    description: Describe a concrete success condition and any accessibility or theme considerations.
+  validations:
+    required: false

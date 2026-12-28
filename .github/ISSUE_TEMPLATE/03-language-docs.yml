@@ -1,0 +1,51 @@
+name: 📚 Translate or write documentation
+description: Propose a translation, guide, tutorial or documentation improvement.
+title: '[Documentation] '
+labels:
+- language & documentation
+- guild-proposal
+body:
+- type: markdown
+  attributes:
+    value: Welcome to the Lexicat Guild! 🐈 Read [the Language & Documentation contribution call](https://github.com/Shichen-Ding/lexicat/issues/11) first. This is a public proposal, not an assigned quest; please leave out personal data, credentials and API keys. If a quest already exists for your idea, comment there instead. Once a maintainer approves your proposal it can appear on the Guild Quest Board.
+- type: dropdown
+  id: kind
+  attributes:
+    label: Contribution type
+    description: Choose the closest match.
+    options:
+    - README translation or proofreading
+    - Tutorial / onboarding
+    - Advanced-feature guide
+    - Installation or setup guide
+    - Other documentation / copy
+  validations:
+    required: true
+- type: input
+  id: language
+  attributes:
+    label: Language and variant
+    description: e.g. Portuguese (Brazilian), English, Japanese.
+  validations:
+    required: true
+- type: input
+  id: target
+  attributes:
+    label: Document or feature
+    description: Which file, page or app feature does this cover?
+  validations:
+    required: true
+- type: textarea
+  id: proposal
+  attributes:
+    label: Proposed changes
+    description: Describe the content, intended audience and how you plan to preserve accurate links, screenshots and technical details.
+  validations:
+    required: true
+- type: textarea
+  id: verification
+  attributes:
+    label: Verification or sample
+    description: For translations, note what you verified; for guides, include a demo workflow or screenshots without personal Wordbook data.
+  validations:
+    required: false
