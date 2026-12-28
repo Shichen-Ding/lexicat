@@ -178,12 +178,13 @@ public:
     QString interfaceLanguage() const { return m_interfaceLanguage; }
     void setInterfaceLanguage(const QString &code);
     bool booksUnlocked() const { return m_booksUnlocked; }
-    int shelfSlots() const { return 4; }
+    int shelfSlots() const { return 5; }
     QVariantMap decorations() const { return m_decorations; }
     Q_INVOKABLE void setDecoration(const QString &key, int value);
     QStringList clockColors() const;
     Q_INVOKABLE QString clockArtwork(int color) const;
     Q_INVOKABLE QString charmArtwork(const QString &accent) const;
+    Q_INVOKABLE QString fanArtwork(const QString &accent, bool grille) const;
     QPoint shelfPosition() const { return m_shelfPosition; }
     QPoint secondShelfPosition() const { return m_secondShelfPosition; }
     void setShelfPosition(QPoint position);

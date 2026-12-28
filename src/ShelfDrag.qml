@@ -1,4 +1,5 @@
 import QtQuick
+import "ShelfSlots.js" as Slots
 
 Item {
     id: placementLayer
@@ -27,7 +28,7 @@ Item {
             const distance = dx * dx + dy * dy
             if (dx <= target.board.pitch / 2 && dy <= target.height / 2 + 6 && distance < best) {
                 best = distance
-                nearest = i
+                nearest = target.slot
             }
         }
         candidate = nearest
@@ -38,18 +39,19 @@ Item {
         model: placementLayer.visible && (placementLayer.dragging || placementLayer.showTargets) ? backend.shelfSlots * 2 : 0
         Image {
             required property int index
-            readonly property DictionaryShelf board: index < backend.shelfSlots ? placementLayer.first : placementLayer.second
-            visible: placementLayer.dragging || index !== placementLayer.decoration.slot
+            readonly property int slot: Slots.id(Math.floor(index / backend.shelfSlots), index % backend.shelfSlots)
+            readonly property DictionaryShelf board: Slots.upper(slot) ? placementLayer.second : placementLayer.first
+            visible: placementLayer.dragging || slot !== placementLayer.decoration.slot
             width: Math.min(board.pitch, board.width * 64 / 290,
                             placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)
             height: width
-            x: board.slotCenter(index, width) - width / 2
+            x: board.slotCenter(slot, width, true) - width / 2
             y: placementLayer.decoration.hanging ? board.boardBottom : board.boardTop - height
             source: "qrc:/icons/shelf-slot.svg"
             Accessible.ignored: true
             Rectangle {
                 anchors.fill: parent
-                visible: placementLayer.dragging && placementLayer.candidate === index
+                visible: placementLayer.dragging && placementLayer.candidate === slot
                 radius: parent.width / 6
                 color: Qt.alpha(theme.accent, 0.25)
                 border.color: theme.accent
@@ -70,6 +72,27 @@ Item {
 
     MouseArea {
         id: handle
+        readonly property bool fan: placementLayer.decoration.kind === "fan"
+        activeFocusOnTab: fan
+        Accessible.ignored: !fan
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: qsTr("Fan power")
+        Accessible.checked: backend.decorations.fanPower
+        Accessible.onPressAction: togglePower()
+        function togglePower() {
+            if (fan) backend.setDecoration("fanPower", backend.decorations.fanPower ? 0 : 1)
+        }
+        Keys.onLeftPressed: backend.setDecoration("fanRight", 0)
+        Keys.onRightPressed: backend.setDecoration("fanRight", 1)
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) togglePower() }
+        Keys.onReturnPressed: togglePower()
+        Rectangle {
+            anchors.fill: parent
+            visible: handle.fan && handle.activeFocus && !placementLayer.dragging
+            color: "transparent"
+            radius: 6
+            border.color: theme.accent
+        }
         x: placementLayer.decoration.x
         y: placementLayer.decoration.y
         width: placementLayer.decoration.width
@@ -85,7 +108,13 @@ Item {
         }
         onPositionChanged: mouse => { if (pressed) placementLayer.updatePointer(mouse) }
         onReleased: mouse => {
-            if (!placementLayer.dragging) return
+            if (!placementLayer.dragging) {
+                if (fan && contains(Qt.point(mouse.x, mouse.y))) {
+                    forceActiveFocus(Qt.MouseFocusReason)
+                    togglePower()
+                }
+                return
+            }
             placementLayer.updatePointer(mouse)
             if (placementLayer.candidate >= 0)
                 backend.setDecoration(placementLayer.decoration.kind + "Slot", placementLayer.candidate)

@@ -1,4 +1,5 @@
 import QtQuick
+import "ShelfSlots.js" as Slots
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -7,6 +8,49 @@ ColumnLayout {
     required property string prefix
     Layout.fillWidth: true
     spacing: 0
+
+    component Direction: Button {
+        id: direction
+        required property bool rightFacing
+        objectName: rightFacing ? "fanRight" : "fanLeft"
+        readonly property bool selected: rightFacing === backend.decorations.fanRight
+        Accessible.name: rightFacing ? qsTr("Face right") : qsTr("Face left")
+        Accessible.checked: selected
+        Accessible.role: Accessible.RadioButton
+        Layout.preferredWidth: 42
+        padding: 0
+        contentItem: Label {
+            text: direction.rightFacing ? "→" : "←"
+            color: direction.selected ? theme.accent : "#c9c9d2"
+            font.pixelSize: 20
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            implicitHeight: 36
+            radius: 8
+            color: Qt.alpha(theme.accent, direction.selected ? 0.24 : direction.hovered ? 0.14 : 0.05)
+            border.color: direction.visualFocus || direction.selected ? theme.accent : "transparent"
+        }
+        onClicked: backend.setDecoration("fanRight", rightFacing ? 1 : 0)
+    }
+
+    Loader {
+        Layout.fillWidth: true
+        active: controls.prefix === "fan"
+        visible: active
+        sourceComponent: RowLayout {
+            Switch {
+                objectName: "fanPower"
+                Layout.fillWidth: true
+                text: qsTr("Power")
+                checked: backend.decorations.fanPower
+                onToggled: backend.setDecoration("fanPower", checked ? 1 : 0)
+            }
+            Direction { rightFacing: false }
+            Direction { rightFacing: true }
+        }
+    }
 
     component SlotRow: RowLayout {
         id: row
@@ -24,11 +68,12 @@ ColumnLayout {
             Button {
                 id: choice
                 required property int index
-                readonly property int slot: (row.number - 1) * backend.shelfSlots + index
+                readonly property int slot: Slots.id(row.number - 1, index)
                 objectName: controls.prefix + "Slot" + slot
                 Layout.fillWidth: true
                 Layout.preferredWidth: 40
                 Layout.minimumWidth: 0
+                horizontalPadding: 1
                 text: String(index + 1)
                 Accessible.name: row.label + " · " + qsTr("Slot %1").arg(text)
                 readonly property bool selected: backend.decorations[controls.prefix + "Slot"] === slot

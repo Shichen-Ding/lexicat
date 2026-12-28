@@ -1419,7 +1419,13 @@ private slots:
             QTest::mouseMove(window, end);
             QTest::mouseRelease(window, Qt::LeftButton, {}, end);
         };
-        dragDecoration(books, upper->mapToScene(QPointF(246, -30)).toPoint());
+        auto *fan = root->findChild<QQuickItem *>("shelfFan");
+        QVERIFY(fan && fan->isVisible());
+        QCOMPARE(backend.decorations().value("fanSlot").toInt(), 9);
+        QCOMPARE(upper->property("expanded").toBool(), true);
+        dragDecoration(fan, QPoint(410, 80));
+        QVERIFY(!backend.decorations().value("fanPower").toBool());
+        dragDecoration(books, upper->mapToScene(QPointF(199, -30)).toPoint());
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 7);
         dragDecoration(books, QPoint(410, 80));
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 7);
@@ -1552,16 +1558,20 @@ private slots:
         auto *row = store->findChild<QQuickItem *>("bookSlots2");
         QVERIFY(row);
         for (int i = 0; i < backend.shelfSlots(); ++i) {
+            const int slot = i == 4 ? 9 : 4 + i;
             QQuickItem *button = nullptr;
             for (auto *item : row->childItems())
-                if (item->objectName() == QString("bookSlot%1").arg(backend.shelfSlots() + i))
+                if (item->objectName() == QString("bookSlot%1").arg(slot))
                     button = item;
             QVERIFY(button && QMetaObject::invokeMethod(button, "click"));
-            QCOMPARE(backend.decorations().value("bookSlot").toInt(), 4 + i);
-            QCOMPARE(books->x() + books->width() / 2, upper->x() + 10 + (i + 0.5) * 67.5);
+            QCOMPARE(backend.decorations().value("bookSlot").toInt(), slot);
+            if (i < 4)
+                QCOMPARE(books->x() + books->width() / 2, upper->x() + 10 + (i + 0.5) * 67.5);
             QCOMPARE(books->y() + books->height(), upper->y() + 2);
         }
-        backend.setDecoration("bookSlot", 8);
+        backend.setDecoration("bookSlot", 10);
+        QCOMPARE(backend.decorations().value("bookSlot").toInt(), 9);
+        backend.setDecoration("bookSlot", 7);
         QCOMPARE(backend.decorations().value("bookSlot").toInt(), 7);
         const auto baseline = books->y() + books->height();
         auto *opacity = store->findChild<QQuickItem *>("bookOpacity");
@@ -1609,6 +1619,15 @@ private slots:
         QVERIFY(rose && QMetaObject::invokeMethod(rose, "click"));
         QCOMPARE(backend.decorations().value("clockColor").toInt(), 2);
         backend.setDecoration("clockColor", 99);
+        auto *fanToggle = store->findChild<QQuickItem *>("storeFan");
+        QVERIFY(fanToggle && QMetaObject::invokeMethod(fanToggle, "click"));
+        auto *faceRight = visualChild(store, "fanRight");
+        auto *faceLeft = visualChild(store, "fanLeft");
+        QVERIFY(faceRight && faceLeft && faceRight->isVisible() && faceLeft->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(faceRight, "click"));
+        QVERIFY(backend.decorations().value("fanRight").toBool());
+        QVERIFY(QMetaObject::invokeMethod(faceLeft, "click"));
+        QVERIFY(!backend.decorations().value("fanRight").toBool());
         Backend savedAppearance(dir.path());
         QCOMPARE(savedAppearance.decorations().value("charmSlot"), charmSlot);
         QCOMPARE(savedAppearance.decorations().value("figureSlot"), figureSlot);
@@ -1661,6 +1680,30 @@ private slots:
         QTRY_VERIFY(charm->property("source").toUrl() != originalCharm);
         const auto svg = QByteArray::fromBase64(charm->property("source").toUrl().toEncoded().split(',').last());
         QVERIFY(svg.contains("#6198ae") && svg.contains("#AD889F"));
+        backend.setShelfPosition(QPoint(100, 82));
+        backend.setSecondShelfPosition(QPoint(100, 55));
+        QTRY_VERIFY(fan->isVisible());
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        QSignalSpy frame(window, &QQuickWindow::afterAnimating);
+        window->update();
+        QTRY_VERIFY(!frame.isEmpty());
+        auto *blades = fan->findChild<QQuickItem *>("fanRotor");
+        QVERIFY(blades);
+        const auto center = fan->mapToScene(QPointF(fan->width()/2, fan->height()/2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, {}, center);
+        QTRY_VERIFY(backend.decorations().value("fanPower").toBool());
+        QVERIFY(!fan->property("spinning").toBool());
+        QTest::keyClick(window, Qt::Key_Right);
+        QVERIFY(backend.decorations().value("fanRight").toBool());
+        QTest::keyClick(window, Qt::Key_Left);
+        QVERIFY(!backend.decorations().value("fanRight").toBool());
+        backend.setAnimationsEnabled(true);
+        if (window->property("fanMotion").toBool()) {
+            QTRY_VERIFY(blades->rotation() > 0 && rotor->rotation() > 0);
+        }
+        QTest::mouseClick(window, Qt::LeftButton, {}, center);
+        QTRY_VERIFY(!backend.decorations().value("fanPower").toBool());
+        QVERIFY(!pinwheel->property("spinning").toBool());
         window->setProperty("currentPage", "wordbook");
         QVERIFY(!cat->isVisible());
         QVERIFY(!shelf->isVisible());

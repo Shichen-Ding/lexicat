@@ -17,6 +17,10 @@
         <file>icons/shelf-stack.svg</file>
         <file>icons/shelf-figure.svg</file>
         <file>icons/shelf-pinwheel.svg</file>
+        <file>ShelfSlots.js</file>
+        <file>icons/shelf-fan.svg</file>
+        <file>icons/fan-rotor.svg</file>
+        <file>icons/fan-grille.svg</file>
         <file>icons/shelf-pinwheel-rotor.svg</file>
         <file>icons/shelf-charm.svg</file>
         <file>icons/shelf-trophy.svg</file>

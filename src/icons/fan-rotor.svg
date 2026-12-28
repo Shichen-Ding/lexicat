@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <g id="rotor" fill="#B2C9BD">
+    <path d="M50 50Q31 42 32 25 Q34 12 49 17Q65 23 56 43Z"/>
+    <path d="M50 50Q31 42 32 25 Q34 12 49 17Q65 23 56 43Z" transform="rotate(120 50 50)"/>
+    <path d="M50 50Q31 42 32 25 Q34 12 49 17Q65 23 56 43Z" transform="rotate(240 50 50)"/>
+  </g>
+</svg>

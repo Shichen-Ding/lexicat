@@ -4526,6 +4526,9 @@ void Backend::reloadAppearanceSettings()
     load("figure", "shelfFigure", 6, 80);
     load("charm", "shelfCharm", 4, 80, 44);
     load("pinwheel", "shelfPinwheel", 2, 80, 50);
+    load("fan", "shelfFan", 9, 80, 55);
+    decorations["fanPower"] = m_appearanceSettings.value("fanPower", false).toBool();
+    decorations["fanRight"] = m_appearanceSettings.value("fanRight", false).toBool();
     decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
     if (decorations != m_decorations) {
         m_decorations = decorations;
@@ -4593,12 +4596,29 @@ QString Backend::charmArtwork(const QString &accent) const
     return "data:image/svg+xml;base64," + QString::fromLatin1(svg.toBase64());
 }
 
+QString Backend::fanArtwork(const QString &accent, bool grille) const
+{
+    const auto read = [](const char *path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    static const auto body = read(":/icons/shelf-fan.svg");
+    static const auto guard = read(":/icons/fan-grille.svg");
+    const QColor color(accent);
+    auto svg = grille ? guard : body;
+    svg.replace("#82BCB4", color.name().toLatin1());
+    svg.replace("#62938D", color.darker(130).name().toLatin1());
+    svg.replace("#416B66", color.darker(180).name().toLatin1());
+    return "data:image/svg+xml;base64," + QString::fromLatin1(svg.toBase64());
+}
+
 void Backend::setDecoration(const QString &key, int value)
 {
     if (!m_decorations.contains(key) || m_decorations.value(key).toInt() == value)
         return;
-    if (key.startsWith("shelf")) {
-        if (!m_booksUnlocked || (value != 0 && value != 1))
+    const bool toggle = key.startsWith("shelf");
+    if (toggle || key == "fanPower" || key == "fanRight") {
+        if ((toggle && !m_booksUnlocked) || (value != 0 && value != 1))
             return;
         m_appearanceSettings.setValue(key, bool(value));
     } else if (key.endsWith("Slot")) {

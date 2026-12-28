@@ -1,4 +1,5 @@
 import QtQuick
+import "ShelfSlots.js" as Slots
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Controls.impl as ControlsImpl
@@ -89,6 +90,10 @@ ApplicationWindow {
         ? contextualDefinition : ""
     property string sentenceError: ""
     readonly property bool recentPage: currentPage === "dictionary" && !sentenceMode && backend.status === "idle"
+    readonly property bool fanRunning: backend.decorations.fanPower
+        && (backend.decorations.shelfFan || notebook.previewDecorations)
+    readonly property bool fanMotion: fanRunning && navigationRail.motionEnabled && visible
+        && visibility !== Window.Minimized
     readonly property bool usesPanelScrolling: currentPage === "wordbook" || recentPage
     readonly property bool rememberSentenceFallback: !!sentenceFallback && hasSentenceContext
         && backend.status === "missing"
@@ -901,6 +906,9 @@ ApplicationWindow {
         }
         Item {
             id: shelfScene
+            function usesEndSlot(slot) {
+                return Array.from(children).some(item => item.slot === slot && item.visible)
+            }
             readonly property real rightSpace: Math.max(0, parent.width - x - width)
             visible: win.recentPage
             z: shelfTool.visible ? 3 : 0
@@ -911,6 +919,7 @@ ApplicationWindow {
             height: Math.max(0, scroll.height + mascot.footerSpace - 14)
             DictionaryShelf {
                 id: primaryShelf
+                expanded: shelfScene.usesEndSlot(8)
                 objectName: "dictionaryShelf"
                 // Scale the entire shelf scene with Lexicat, retaining room for the cat.
                 width: Math.min(290 * mascot.width / 155, Math.max(0, parent.width - mascot.width))
@@ -919,12 +928,12 @@ ApplicationWindow {
                 || trophyPlacement.dragging || clockPlacement.dragging
                 || vasePlacement.dragging || pumpkinPlacement.dragging
                 || stackPlacement.dragging || figurePlacement.dragging || charmPlacement.dragging
-                || pinwheelPlacement.dragging
+                || pinwheelPlacement.dragging || fanPlacement.dragging
             component Ornament: ShelfDecoration {
                 required property bool moving
                 required property string toggle
                 objectName: toggle
-                shelf: slot < backend.shelfSlots ? primaryShelf : upperShelf
+                shelf: Slots.upper(slot) ? upperShelf : primaryShelf
                 visible: notebook.previewDecorations || backend.decorations[toggle]
                 opacity: moving ? 0 : alphaPercent / 100
             }
@@ -938,8 +947,10 @@ ApplicationWindow {
             Ornament { id: shelfFigure; kind: "figure"; toggle: "shelfFigure"; moving: figurePlacement.dragging }
             Ornament { id: shelfCharm; kind: "charm"; toggle: "shelfCharm"; moving: charmPlacement.dragging }
             Ornament { id: shelfPinwheel; kind: "pinwheel"; toggle: "shelfPinwheel"; moving: pinwheelPlacement.dragging }
+            Ornament { id: shelfFan; kind: "fan"; toggle: "shelfFan"; moving: fanPlacement.dragging }
             DictionaryShelf {
                 id: upperShelf
+                expanded: shelfScene.usesEndSlot(9)
                 second: true
                 objectName: "secondDictionaryShelf"
                 width: primaryShelf.width
@@ -973,6 +984,7 @@ ApplicationWindow {
         SceneDrag { id: figurePlacement; decoration: shelfFigure }
         SceneDrag { id: charmPlacement; decoration: shelfCharm }
         SceneDrag { id: pinwheelPlacement; decoration: shelfPinwheel }
+        SceneDrag { id: fanPlacement; decoration: shelfFan }
 
         DictionaryMascot {
             id: mascot
