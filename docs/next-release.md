@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Open the new sidebar page to place books on a shelf or hang a star and moon beneath it. Move shelves in Developer settings.
+- **Decoration store** Decorate your shelves with books, a trophy, a hanging star and moon, or an alarm clock in four colours. Drag decorations to swap places.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

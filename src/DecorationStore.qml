@@ -17,9 +17,10 @@ ColumnLayout {
 
     component DecorationCard: SettingsCard {
         id: card
-        required property bool hanging
-        readonly property int sizePercent: hanging ? backend.moonSize : backend.bookSize
-        readonly property int opacityPercent: hanging ? backend.moonOpacity : backend.bookOpacity
+        required property string kind
+        required property string label
+        required property string suffix
+        readonly property string toggle: "shelf" + suffix
         Layout.minimumWidth: 0
         Layout.preferredWidth: 320
         Layout.fillHeight: true
@@ -27,39 +28,34 @@ ColumnLayout {
         contentItem: ColumnLayout {
             Item {
                 Layout.fillWidth: true
-                implicitHeight: store.preview || backend.booksUnlocked ? 123 : 82
-                Image {
+                implicitHeight: store.preview || backend.booksUnlocked ? 153 : 102
+                DecorationArt {
+                    kind: card.kind
                     anchors.centerIn: parent
-                    source: card.hanging ? "qrc:/icons/shelf-moon.svg" : "qrc:/icons/shelf-books.svg"
-                    sourceSize: card.hanging ? Qt.size(144, 120) : Qt.size(165, 123)
-                    width: Math.min(parent.width, (card.hanging ? 96 : 110) * (appearance.visible ? card.sizePercent / 100 : 1))
-                    height: width * (card.hanging ? 80 / 96 : 82 / 110)
-                    opacity: appearance.visible ? card.opacityPercent / 100 : 1
-                    Accessible.ignored: true
+                    width: Math.min(parent.width, designWidth * (appearance.visible ? percent / 100 : 1))
+                    height: width * designHeight / designWidth
+                    opacity: appearance.visible ? alphaPercent / 100 : 1
                 }
             }
             Switch {
-                objectName: card.hanging ? "storeMoon" : "storeBooks"
+                objectName: "store" + card.suffix
                 Layout.fillWidth: true
-                text: card.hanging ? qsTr("Star and moon") : qsTr("Books")
+                text: card.label
                 font.pixelSize: Typography.scaled(16, backend.fontSizePercent, Window.window)
                 enabled: !store.preview && backend.booksUnlocked
-                checked: store.preview || (card.hanging ? backend.shelfMoon : backend.shelfBooks)
-                onToggled: {
-                    if (card.hanging) backend.shelfMoon = checked
-                    else backend.shelfBooks = checked
-                }
+                checked: store.preview || backend.decorations[card.toggle]
+                onToggled: backend.setDecoration(card.toggle, checked ? 1 : 0)
                 Accessible.description: description.text
             }
             DecorationAppearance {
-                hanging: card.hanging
+                prefix: card.kind
                 id: appearance
                 visible: store.preview || backend.booksUnlocked
             }
             SettingsCaption {
                 id: description
                 text: store.preview ? qsTr("Previewing all decorations. Your collection is unchanged.")
-                    : backend.booksUnlocked ? (card.hanging ? qsTr("Hang beneath a shelf.") : qsTr("Show on the Dictionary shelf."))
+                    : backend.booksUnlocked ? (card.kind === "moon" ? qsTr("Hang beneath a shelf.") : qsTr("Show on the Dictionary shelf."))
                     : qsTr("Save your first word in Wordbook to unlock.")
             }
         }
@@ -71,7 +67,9 @@ ColumnLayout {
         columns: store.width >= 640 ? 2 : 1
         columnSpacing: 16
         rowSpacing: 16
-        DecorationCard { hanging: false }
-        DecorationCard { hanging: true }
+        DecorationCard { kind: "book"; suffix: "Books"; label: qsTr("Books") }
+        DecorationCard { kind: "moon"; suffix: "Moon"; label: qsTr("Star and moon") }
+        DecorationCard { kind: "trophy"; suffix: "Trophy"; label: qsTr("Trophy") }
+        DecorationCard { kind: "clock"; suffix: "Clock"; label: qsTr("Alarm clock") }
     }
 }

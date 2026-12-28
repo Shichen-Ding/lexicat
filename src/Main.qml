@@ -154,8 +154,7 @@ ApplicationWindow {
 
     ShelfTool {
         id: shelfTool
-        showBooks: notebook.previewDecorations || backend.shelfBooks
-        showMoon: notebook.previewDecorations || backend.shelfMoon
+        preview: notebook.previewDecorations
         background: NoticeBackground {}
     }
 
@@ -916,22 +915,20 @@ ApplicationWindow {
                 // Scale the entire shelf scene with Lexicat, retaining room for the cat.
                 width: Math.min(290 * mascot.width / 155, Math.max(0, parent.width - mascot.width))
             }
-            ShelfDecoration {
-                id: shelfMoon
-                hanging: true
-                opacity: moonPlacement.dragging ? 0 : backend.moonOpacity / 100
-                objectName: "shelfMoon"
-                shelf: backend.moonSlot < backend.shelfSlots ? primaryShelf : upperShelf
-                visible: notebook.previewDecorations || backend.shelfMoon
+            readonly property bool dragging: placement.dragging || moonPlacement.dragging
+                || trophyPlacement.dragging || clockPlacement.dragging
+            component Ornament: ShelfDecoration {
+                required property bool moving
+                required property string toggle
+                objectName: toggle
+                shelf: slot < backend.shelfSlots ? primaryShelf : upperShelf
+                visible: notebook.previewDecorations || backend.decorations[toggle]
+                opacity: moving ? 0 : alphaPercent / 100
             }
-            ShelfDecoration {
-                hanging: false
-                id: shelfBooks
-                opacity: placement.dragging ? 0 : backend.bookOpacity / 100
-                objectName: "shelfBooks"
-                shelf: backend.bookSlot < backend.shelfSlots ? primaryShelf : upperShelf
-                visible: notebook.previewDecorations || backend.shelfBooks
-            }
+            Ornament { id: shelfBooks; kind: "book"; toggle: "shelfBooks"; moving: placement.dragging }
+            Ornament { id: shelfMoon; kind: "moon"; toggle: "shelfMoon"; moving: moonPlacement.dragging }
+            Ornament { id: shelfTrophy; kind: "trophy"; toggle: "shelfTrophy"; moving: trophyPlacement.dragging }
+            Ornament { id: shelfClock; kind: "clock"; toggle: "shelfClock"; moving: clockPlacement.dragging }
             DictionaryShelf {
                 id: upperShelf
                 second: true
@@ -945,8 +942,8 @@ ApplicationWindow {
             z: shelfTool.visible || dragging ? 4 : 0.5
             first: primaryShelf
             second: upperShelf
-            showTargets: shelfTool.visible && !placement.dragging && !moonPlacement.dragging
-                         && shelfTool.selectedTab === (decoration.hanging ? 3 : 2)
+            showTargets: shelfTool.visible && !shelfScene.dragging
+                         && shelfTool.selectedKind === decoration.kind
             onPressCheck: mouse => {
                 if (shelfTool.visible || !recentLookups.visible) return
                 const point = recentLookups.mapFromItem(decoration, mouse.x, mouse.y)
@@ -959,6 +956,8 @@ ApplicationWindow {
 
         SceneDrag { id: placement; decoration: shelfBooks }
         SceneDrag { id: moonPlacement; decoration: shelfMoon }
+        SceneDrag { id: trophyPlacement; decoration: shelfTrophy }
+        SceneDrag { id: clockPlacement; decoration: shelfClock }
 
         DictionaryMascot {
             id: mascot
@@ -987,7 +986,7 @@ ApplicationWindow {
 
             Rectangle {
                 objectName: "mascotGreeting"
-                visible: dialogue.running && !placement.dragging && !moonPlacement.dragging && !shelfTool.visible
+                visible: dialogue.running && !shelfScene.dragging && !shelfTool.visible
                 readonly property real headX: mascot.width * (mascot.sleeping ? 90 : 85) / 155
                 width: Math.min(message.implicitWidth + 26, win.width - navigationRail.width - 16)
                 height: message.implicitHeight + 14

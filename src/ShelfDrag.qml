@@ -89,7 +89,7 @@ Item {
             if (!placementLayer.dragging) return
             placementLayer.updatePointer(mouse)
             if (placementLayer.candidate >= 0)
-                backend[placementLayer.decoration.hanging ? "moonSlot" : "bookSlot"] = placementLayer.candidate
+                backend.setDecoration(placementLayer.decoration.kind + "Slot", placementLayer.candidate)
             placementLayer.dragging = false
         }
         onCanceled: placementLayer.dragging = false

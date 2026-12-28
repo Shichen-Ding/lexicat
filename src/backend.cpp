@@ -6,6 +6,7 @@
 #include "pronunciation.h"
 
 #include <QClipboard>
+#include <QColor>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QGuiApplication>
@@ -4493,30 +4494,33 @@ void Backend::reloadAppearanceSettings()
         m_booksUnlocked = unlocked;
         emit booksUnlockedChanged();
     }
-    const auto update = [this](auto &field, auto value, auto changed) {
-        if (field != value) {
-            field = value;
-            (this->*changed)();
+    QVariantMap decorations;
+    QSet<int> occupied;
+    const auto load = [&](const QString &prefix, const QString &toggle, int slot, int opacity, bool hanging = false) {
+        decorations[toggle] = unlocked && m_appearanceSettings.value(toggle).toBool();
+        const auto slotKey = prefix + "Slot";
+        int saved = m_appearanceSettings.value(slotKey, slot).toInt();
+        if (saved < 0 || saved >= 2 * shelfSlots())
+            saved = slot;
+        if (!hanging) {
+            // Old profiles may already have books in a new decoration's default slot.
+            while (occupied.contains(saved))
+                saved = (saved + 1) % (2 * shelfSlots());
+            occupied.insert(saved);
         }
+        decorations[slotKey] = saved;
+        decorations[prefix + "Size"] = qBound(25, m_appearanceSettings.value(prefix + "Size", 60).toInt(), 150);
+        decorations[prefix + "Opacity"] = qBound(0, m_appearanceSettings.value(prefix + "Opacity", opacity).toInt(), 100);
     };
-    const auto slot = [this](const char *key, int fallback) {
-        const int saved = m_appearanceSettings.value(key, fallback).toInt();
-        return saved >= 0 && saved < 2 * shelfSlots() ? saved : fallback;
-    };
-    const auto size = [this](const char *key) {
-        return qBound(25, m_appearanceSettings.value(key, 60).toInt(), 150);
-    };
-    const auto opacity = [this](const char *key, int fallback) {
-        return qBound(0, m_appearanceSettings.value(key, fallback).toInt(), 100);
-    };
-    update(m_shelfBooks, unlocked && m_appearanceSettings.value("shelfBooks").toBool(), &Backend::shelfBooksChanged);
-    update(m_bookSlot, slot("bookSlot", 0), &Backend::bookSlotChanged);
-    update(m_bookSize, size("bookSize"), &Backend::bookSizeChanged);
-    update(m_bookOpacity, opacity("bookOpacity", 45), &Backend::bookOpacityChanged);
-    update(m_shelfMoon, unlocked && m_appearanceSettings.value("shelfMoon").toBool(), &Backend::shelfMoonChanged);
-    update(m_moonSlot, slot("moonSlot", 6), &Backend::moonSlotChanged);
-    update(m_moonSize, size("moonSize"), &Backend::moonSizeChanged);
-    update(m_moonOpacity, opacity("moonOpacity", 80), &Backend::moonOpacityChanged);
+    load("book", "shelfBooks", 0, 45);
+    load("moon", "shelfMoon", 6, 80, true);
+    load("trophy", "shelfTrophy", 4, 80);
+    load("clock", "shelfClock", 1, 80);
+    decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
+    if (decorations != m_decorations) {
+        m_decorations = decorations;
+        emit decorationsChanged();
+    }
     auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(100, 82)).toPoint();
     shelf.setX(qBound(0, shelf.x(), 120));
     shelf.setY(qBound(0, shelf.y(), 100));
@@ -4548,67 +4552,54 @@ void Backend::reloadAppearanceSettings()
     }
 }
 
-void Backend::setShelfBooks(bool visible)
+QStringList Backend::clockColors() const
 {
-    if (!m_booksUnlocked || visible == m_shelfBooks)
-        return;
-    m_appearanceSettings.setValue("shelfBooks", visible);
-    reloadAppearanceSettings();
+    return {"#82BCB4", "#B7A2DC", "#E09CAB", "#EBAA82"};
 }
 
-void Backend::setBookSlot(int slot)
+QString Backend::clockArtwork(int color) const
 {
-    if (slot < 0 || slot >= 2 * shelfSlots() || slot == m_bookSlot)
-        return;
-    m_appearanceSettings.setValue("bookSlot", slot);
-    reloadAppearanceSettings();
+    const auto colors = clockColors();
+    if (color <= 0 || color >= colors.size())
+        return "qrc:/icons/shelf-clock.svg";
+    static const QByteArray original = [] {
+        QFile file(":/icons/shelf-clock.svg");
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }();
+    QByteArray svg = original;
+    svg.replace("#82BCB4", colors[color].toLatin1());
+    svg.replace("#62938D", QColor(colors[color]).darker(130).name().toLatin1());
+    return "data:image/svg+xml;base64," + QString::fromLatin1(svg.toBase64());
 }
 
-void Backend::setBookSize(int percent)
+void Backend::setDecoration(const QString &key, int value)
 {
-    if (percent < 25 || percent > 150 || percent == m_bookSize)
+    if (!m_decorations.contains(key) || m_decorations.value(key).toInt() == value)
         return;
-    m_appearanceSettings.setValue("bookSize", percent);
-    reloadAppearanceSettings();
-}
-
-void Backend::setBookOpacity(int percent)
-{
-    if (percent < 0 || percent > 100 || percent == m_bookOpacity)
-        return;
-    m_appearanceSettings.setValue("bookOpacity", percent);
-    reloadAppearanceSettings();
-}
-
-void Backend::setShelfMoon(bool visible)
-{
-    if (!m_booksUnlocked || visible == m_shelfMoon)
-        return;
-    m_appearanceSettings.setValue("shelfMoon", visible);
-    reloadAppearanceSettings();
-}
-
-void Backend::setMoonSlot(int slot)
-{
-    if (slot < 0 || slot >= 2 * shelfSlots() || slot == m_moonSlot)
-        return;
-    m_appearanceSettings.setValue("moonSlot", slot);
-    reloadAppearanceSettings();
-}
-
-void Backend::setMoonSize(int percent)
-{
-    if (percent < 25 || percent > 150 || percent == m_moonSize)
-        return;
-    m_appearanceSettings.setValue("moonSize", percent);
-    reloadAppearanceSettings();
-}
-
-void Backend::setMoonOpacity(int percent)
-{
-    if (percent < 0 || percent > 100 || percent == m_moonOpacity)
-        return;
-    m_appearanceSettings.setValue("moonOpacity", percent);
+    if (key.startsWith("shelf")) {
+        if (!m_booksUnlocked || (value != 0 && value != 1))
+            return;
+        m_appearanceSettings.setValue(key, bool(value));
+    } else if (key.endsWith("Slot")) {
+        if (value < 0 || value >= 2 * shelfSlots())
+            return;
+        if (key != "moonSlot") {
+            // Save the complete arrangement, including defaults resolved for older profiles.
+            for (const auto &other : {"bookSlot", "trophySlot", "clockSlot"}) {
+                const int current = m_decorations.value(other).toInt();
+                if (key != other)
+                    m_appearanceSettings.setValue(other, current == value ? m_decorations.value(key).toInt() : current);
+            }
+        }
+        m_appearanceSettings.setValue(key, value);
+    } else {
+        const bool valid = key.endsWith("Size") ? value >= 25 && value <= 150
+                         : key.endsWith("Opacity") ? value >= 0 && value <= 100
+                         : key == "clockColor" && value >= 0 && value < clockColors().size();
+        if (!valid)
+            return;
+        m_appearanceSettings.setValue(key, value);
+    }
     reloadAppearanceSettings();
 }
 
