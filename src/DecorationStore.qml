@@ -78,5 +78,6 @@ ColumnLayout {
         DecorationCard { kind: "stack"; suffix: "Stack"; label: qsTr("Book stack") }
         DecorationCard { kind: "figure"; suffix: "Figure"; label: qsTr("Lexicat figure") }
         DecorationCard { kind: "charm"; suffix: "Charm"; label: qsTr("Teru teru bōzu") }
+        DecorationCard { kind: "pinwheel"; suffix: "Pinwheel"; label: qsTr("Pinwheel") }
     }
 }

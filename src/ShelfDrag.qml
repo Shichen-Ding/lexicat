@@ -57,10 +57,9 @@ Item {
         }
     }
 
-    Image {
+    DecorationArt {
         visible: placementLayer.dragging
-        source: visible ? placementLayer.decoration.source : ""
-        sourceSize: placementLayer.decoration.sourceSize
+        kind: placementLayer.decoration.kind
         width: placementLayer.decoration.width
         height: placementLayer.decoration.height
         x: placementLayer.pointer.x - width / 2

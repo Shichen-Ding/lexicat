@@ -1585,7 +1585,7 @@ private slots:
         backend.setDecoration("moonOpacity", 68);
         QCOMPARE(moon->width(), 72.0);
         QCOMPARE(moon->opacity(), 0.68);
-        for (const auto *name : {"storeTrophy", "storeClock", "storeVase", "storePumpkin", "storeStack", "storeFigure", "storeCharm"}) {
+        for (const auto *name : {"storeTrophy", "storeClock", "storeVase", "storePumpkin", "storeStack", "storeFigure", "storeCharm", "storePinwheel"}) {
             auto *toggle = store->findChild<QQuickItem *>(name);
             QVERIFY(toggle && QMetaObject::invokeMethod(toggle, "click"));
         }
@@ -1634,11 +1634,26 @@ private slots:
         QCOMPARE(upper->mapToScene(QPointF()), upperPosition);
         window->setProperty("currentPage", "dictionary");
         QTRY_VERIFY(moon->isVisible() && !books->isVisible());
-        for (const auto *name : {"shelfClock", "shelfTrophy", "shelfVase", "shelfPumpkin", "shelfStack", "shelfFigure", "shelfCharm"}) {
+        for (const auto *name : {"shelfClock", "shelfTrophy", "shelfVase", "shelfPumpkin", "shelfStack", "shelfFigure", "shelfCharm", "shelfPinwheel"}) {
             auto *art = root->findChild<QQuickItem *>(name);
             QVERIFY(art && art->isVisible());
             QTRY_COMPARE(art->property("status").toInt(), 1);
         }
+        auto *pinwheel = root->findChild<QQuickItem *>("shelfPinwheel");
+        auto *loader = pinwheel->findChild<QQuickItem *>("rotorLoader");
+        QVERIFY(loader);
+        QTRY_VERIFY(loader->property("item").value<QQuickItem *>());
+        auto *rotor = loader->property("item").value<QQuickItem *>();
+        QTRY_COMPARE(rotor->property("status").toInt(), 1);
+        QCOMPARE(rotor->rotation(), 0.0);
+        QCOMPARE(rotor->width(), pinwheel->width());
+        QCOMPARE(rotor->height() / 2, pinwheel->height() * 48 / 133);
+        const auto stackSlot = backend.decorations().value("stackSlot");
+        const auto pinwheelSlot = backend.decorations().value("pinwheelSlot");
+        QVERIFY(stackSlot != pinwheelSlot);
+        backend.setDecoration("pinwheelSlot", stackSlot.toInt());
+        QCOMPARE(backend.decorations().value("stackSlot"), pinwheelSlot);
+        QCOMPARE(Backend(dir.path()).decorations().value("pinwheelSlot"), stackSlot);
         auto *charm = root->findChild<QQuickItem *>("shelfCharm");
         QCOMPARE(charm->y(), upper->y() + 11);
         const auto originalCharm = charm->property("source").toUrl();

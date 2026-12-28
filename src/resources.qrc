@@ -16,6 +16,8 @@
         <file>icons/shelf-pumpkin.svg</file>
         <file>icons/shelf-stack.svg</file>
         <file>icons/shelf-figure.svg</file>
+        <file>icons/shelf-pinwheel.svg</file>
+        <file>icons/shelf-pinwheel-rotor.svg</file>
         <file>icons/shelf-charm.svg</file>
         <file>icons/shelf-trophy.svg</file>
         <file>ShelfDrag.qml</file>

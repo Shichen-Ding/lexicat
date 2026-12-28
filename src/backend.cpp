@@ -4525,6 +4525,7 @@ void Backend::reloadAppearanceSettings()
     load("stack", "shelfStack", 3, 80, 54);
     load("figure", "shelfFigure", 6, 80);
     load("charm", "shelfCharm", 4, 80, 44);
+    load("pinwheel", "shelfPinwheel", 2, 80, 50);
     decorations["clockColor"] = qBound(0, m_appearanceSettings.value("clockColor", 0).toInt(), int(clockColors().size()) - 1);
     if (decorations != m_decorations) {
         m_decorations = decorations;

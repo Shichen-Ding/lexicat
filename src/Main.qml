@@ -919,6 +919,7 @@ ApplicationWindow {
                 || trophyPlacement.dragging || clockPlacement.dragging
                 || vasePlacement.dragging || pumpkinPlacement.dragging
                 || stackPlacement.dragging || figurePlacement.dragging || charmPlacement.dragging
+                || pinwheelPlacement.dragging
             component Ornament: ShelfDecoration {
                 required property bool moving
                 required property string toggle
@@ -936,6 +937,7 @@ ApplicationWindow {
             Ornament { id: shelfStack; kind: "stack"; toggle: "shelfStack"; moving: stackPlacement.dragging }
             Ornament { id: shelfFigure; kind: "figure"; toggle: "shelfFigure"; moving: figurePlacement.dragging }
             Ornament { id: shelfCharm; kind: "charm"; toggle: "shelfCharm"; moving: charmPlacement.dragging }
+            Ornament { id: shelfPinwheel; kind: "pinwheel"; toggle: "shelfPinwheel"; moving: pinwheelPlacement.dragging }
             DictionaryShelf {
                 id: upperShelf
                 second: true
@@ -970,6 +972,7 @@ ApplicationWindow {
         SceneDrag { id: stackPlacement; decoration: shelfStack }
         SceneDrag { id: figurePlacement; decoration: shelfFigure }
         SceneDrag { id: charmPlacement; decoration: shelfCharm }
+        SceneDrag { id: pinwheelPlacement; decoration: shelfPinwheel }
 
         DictionaryMascot {
             id: mascot

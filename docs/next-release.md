@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Choose from nine decorations, including a Lexicat figure and a hanging weather charm. Drag decorations to swap places.
+- **Decoration store** Choose from ten decorations, including a pinwheel, a Lexicat figure and a hanging weather charm. Drag decorations to swap places.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

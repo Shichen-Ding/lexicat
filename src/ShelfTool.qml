@@ -16,6 +16,7 @@ Popup {
     readonly property bool showStack: preview || backend.decorations.shelfStack
     readonly property bool showFigure: preview || backend.decorations.shelfFigure
     readonly property bool showCharm: preview || backend.decorations.shelfCharm
+    readonly property bool showPinwheel: preview || backend.decorations.shelfPinwheel
     readonly property var available: [
         {key: "book", label: qsTr("Books"), shown: showBooks},
         {key: "moon", label: qsTr("Star and moon"), shown: showMoon},
@@ -25,7 +26,8 @@ Popup {
         {key: "pumpkin", label: qsTr("Carved pumpkin"), shown: showPumpkin},
         {key: "stack", label: qsTr("Book stack"), shown: showStack},
         {key: "figure", label: qsTr("Lexicat figure"), shown: showFigure},
-        {key: "charm", label: qsTr("Teru teru bōzu"), shown: showCharm}
+        {key: "charm", label: qsTr("Teru teru bōzu"), shown: showCharm},
+        {key: "pinwheel", label: qsTr("Pinwheel"), shown: showPinwheel}
     ].filter(item => item.shown)
     parent: Overlay.overlay
     modal: false
