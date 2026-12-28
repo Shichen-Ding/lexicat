@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 100 100"
+     stroke="#634632"
+     stroke-width="2.7"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <!-- Head and outer ears -->
+    <path d="M24 49 Q17 37 23 17
+             Q24 14 27 17 L39 28
+             Q50 24 61 28 L73 17
+             Q76 14 77 18 Q83 37 76 49
+             Q70 65 50 65 Q30 65 24 49Z"
+          fill="#F4C38A"/>
+
+    <!-- Inner ears -->
+    <path d="M27 23L28 34L35 29Z
+             M73 23L72 34L65 29Z"
+          fill="#E99B89" stroke="none"/>
+
+    <!-- Peaceful eyes -->
+    <path d="M33 43Q37 48 41 43
+             M59 43Q63 48 67 43"
+          fill="none"/>
+
+    <!-- Nose -->
+    <path d="M47 49L50 52L53 49Z"
+          fill="#E99B89" stroke-width="1.5"/>
+
+    <!-- Mouth -->
+    <path d="M50 52Q47 56 44 54
+             M50 52Q53 56 56 54"
+          fill="none" stroke-width="1.6"/>
+
+    <!-- Cheeks -->
+    <ellipse cx="30" cy="51" rx="4" ry="2"
+             fill="#E99B89" stroke="none" opacity=".8"/>
+
+    <ellipse cx="70" cy="51" rx="4" ry="2"
+             fill="#E99B89" stroke="none" opacity=".8"/>
+
+    <!-- Sentence card -->
+    <rect x="15" y="60"
+          width="70" height="30"
+          rx="5" fill="#F5E9D1"/>
+
+    <!-- Quotation marks -->
+    <path d="M24 70Q24 66 28 66
+             M24 70H28
+             M31 70Q31 66 35 66
+             M31 70H35"
+          fill="none"
+          stroke="#B59A78"
+          stroke-width="2"/>
+
+    <!-- Sentence lines -->
+    <path d="M40 70H66
+             M25 77H73
+             M25 83H54"
+          fill="none"
+          stroke="#B59A78"
+          stroke-width="2"/>
+
+    <!-- Golden bookmark -->
+    <path d="M65 58H78V77
+             L71.5 72L65 77Z"
+          fill="#E6BC70"
+          stroke-width="2"/>
+
+    <!-- Paws -->
+    <ellipse cx="15" cy="75" rx="6" ry="8"
+             fill="#F4C38A"/>
+
+    <ellipse cx="85" cy="75" rx="6" ry="8"
+             fill="#F4C38A"/>
+
+    <!-- Celebratory sparkle -->
+    <path d="M87 36
+             Q87 43 94 43
+             Q87 43 87 50
+             Q87 43 80 43
+             Q87 43 87 36Z"
+          fill="#E6BC70"
+          stroke="none"/>
+
+</svg>
