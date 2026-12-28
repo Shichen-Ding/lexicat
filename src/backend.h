@@ -43,10 +43,14 @@ class Backend : public QObject {
     Q_PROPERTY(QString interfaceLanguage READ interfaceLanguage WRITE setInterfaceLanguage NOTIFY interfaceLanguageChanged)
     Q_PROPERTY(bool booksUnlocked READ booksUnlocked NOTIFY booksUnlockedChanged)
     Q_PROPERTY(bool shelfBooks READ shelfBooks WRITE setShelfBooks NOTIFY shelfBooksChanged)
+    Q_PROPERTY(bool shelfMoon READ shelfMoon WRITE setShelfMoon NOTIFY shelfMoonChanged)
     Q_PROPERTY(int shelfSlots READ shelfSlots CONSTANT)
     Q_PROPERTY(int bookSlot READ bookSlot WRITE setBookSlot NOTIFY bookSlotChanged)
+    Q_PROPERTY(int moonSlot READ moonSlot WRITE setMoonSlot NOTIFY moonSlotChanged)
     Q_PROPERTY(int bookSize READ bookSize WRITE setBookSize NOTIFY bookSizeChanged)
+    Q_PROPERTY(int moonSize READ moonSize WRITE setMoonSize NOTIFY moonSizeChanged)
     Q_PROPERTY(int bookOpacity READ bookOpacity WRITE setBookOpacity NOTIFY bookOpacityChanged)
+    Q_PROPERTY(int moonOpacity READ moonOpacity WRITE setMoonOpacity NOTIFY moonOpacityChanged)
     Q_PROPERTY(QPoint shelfPosition READ shelfPosition WRITE setShelfPosition NOTIFY shelfPositionChanged)
     Q_PROPERTY(QPoint secondShelfPosition READ secondShelfPosition WRITE setSecondShelfPosition NOTIFY secondShelfPositionChanged)
     Q_PROPERTY(int mascotPosition READ mascotPosition WRITE setMascotPosition NOTIFY mascotPositionChanged)
@@ -181,14 +185,22 @@ public:
     void setInterfaceLanguage(const QString &code);
     bool booksUnlocked() const { return m_booksUnlocked; }
     bool shelfBooks() const { return m_shelfBooks; }
+    bool shelfMoon() const { return m_shelfMoon; }
     void setShelfBooks(bool visible);
+    void setShelfMoon(bool visible);
     int shelfSlots() const { return 4; }
     int bookSlot() const { return m_bookSlot; }
+    int moonSlot() const { return m_moonSlot; }
     void setBookSlot(int slot);
+    void setMoonSlot(int slot);
     int bookSize() const { return m_bookSize; }
+    int moonSize() const { return m_moonSize; }
     void setBookSize(int percent);
+    void setMoonSize(int percent);
     int bookOpacity() const { return m_bookOpacity; }
+    int moonOpacity() const { return m_moonOpacity; }
     void setBookOpacity(int percent);
+    void setMoonOpacity(int percent);
     QPoint shelfPosition() const { return m_shelfPosition; }
     QPoint secondShelfPosition() const { return m_secondShelfPosition; }
     void setShelfPosition(QPoint position);
@@ -341,9 +353,13 @@ signals:
     void interfaceLanguageChanged();
     void booksUnlockedChanged();
     void shelfBooksChanged();
+    void shelfMoonChanged();
     void bookSlotChanged();
+    void moonSlotChanged();
     void bookSizeChanged();
+    void moonSizeChanged();
     void bookOpacityChanged();
+    void moonOpacityChanged();
     void shelfPositionChanged();
     void secondShelfPositionChanged();
     void mascotPositionChanged();
@@ -512,9 +528,13 @@ private:
     QString m_interfaceLanguage;
     bool m_booksUnlocked = false;
     bool m_shelfBooks = false;
+    bool m_shelfMoon = false;
     int m_bookSlot = 0;
+    int m_moonSlot = 6;
     int m_bookSize = 60;
+    int m_moonSize = 60;
     int m_bookOpacity = 45;
+    int m_moonOpacity = 80;
     QPoint m_shelfPosition{100, 82};
     QPoint m_secondShelfPosition{100, 55};
     int m_mascotPosition = 100;

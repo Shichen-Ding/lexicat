@@ -1,3 +1,3 @@
 - **Meet Lexicat** Lexicat greets you at startup and scales smoothly as you resize the window.
-- **Decoration store** Drag books to any of four slots on either shelf. Adjust books in the store or move shelves up to 120% horizontally in Developer settings.
+- **Decoration store** Place books on a shelf or hang a star and moon beneath it. Adjust books in the store or move shelves up to 120% horizontally in Developer settings.
 - **Interface languages** Both Chinese interfaces now use the NEW badge in Wordbook and Practice.

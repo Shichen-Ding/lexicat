@@ -2,12 +2,12 @@ import QtQuick
 
 Item {
     id: placementLayer
-    required property ShelfBooks books
+    required property ShelfDecoration decoration
     required property DictionaryShelf first
     required property DictionaryShelf second
-    required property bool editing
+    required property bool showTargets
     signal pressCheck(var mouse)
-    visible: books.visible
+    visible: decoration.visible
     property bool dragging: false
     property point pointer
     property point start
@@ -35,15 +35,16 @@ Item {
 
     Repeater {
         id: targets
-        model: placementLayer.visible && (placementLayer.dragging || placementLayer.editing) ? backend.shelfSlots * 2 : 0
+        model: placementLayer.visible && (placementLayer.dragging || placementLayer.showTargets) ? backend.shelfSlots * 2 : 0
         Image {
             required property int index
             readonly property DictionaryShelf board: index < backend.shelfSlots ? placementLayer.first : placementLayer.second
-            visible: placementLayer.dragging || index !== backend.bookSlot
-            width: Math.min(board.pitch, board.width * 64 / 290)
+            visible: placementLayer.dragging || index !== placementLayer.decoration.slot
+            width: Math.min(board.pitch, board.width * 64 / 290,
+                            placementLayer.decoration.hanging ? board.spaceBelow : board.boardTop)
             height: width
             x: board.slotCenter(index, width) - width / 2
-            y: board.boardTop - height
+            y: placementLayer.decoration.hanging ? board.boardBottom : board.boardTop - height
             source: "qrc:/icons/shelf-slot.svg"
             Accessible.ignored: true
             Rectangle {
@@ -58,10 +59,10 @@ Item {
 
     Image {
         visible: placementLayer.dragging
-        source: visible ? placementLayer.books.source : ""
-        sourceSize: placementLayer.books.sourceSize
-        width: placementLayer.books.width
-        height: placementLayer.books.height
+        source: visible ? placementLayer.decoration.source : ""
+        sourceSize: placementLayer.decoration.sourceSize
+        width: placementLayer.decoration.width
+        height: placementLayer.decoration.height
         x: placementLayer.pointer.x - width / 2
         y: placementLayer.pointer.y - height / 2
         opacity: 0.75
@@ -70,10 +71,10 @@ Item {
 
     MouseArea {
         id: handle
-        x: placementLayer.books.x
-        y: placementLayer.books.y
-        width: placementLayer.books.width
-        height: placementLayer.books.height
+        x: placementLayer.decoration.x
+        y: placementLayer.decoration.y
+        width: placementLayer.decoration.width
+        height: placementLayer.decoration.height
         preventStealing: true
         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onPressed: mouse => {
@@ -88,7 +89,7 @@ Item {
             if (!placementLayer.dragging) return
             placementLayer.updatePointer(mouse)
             if (placementLayer.candidate >= 0)
-                backend.bookSlot = placementLayer.candidate
+                backend[placementLayer.decoration.hanging ? "moonSlot" : "bookSlot"] = placementLayer.candidate
             placementLayer.dragging = false
         }
         onCanceled: placementLayer.dragging = false

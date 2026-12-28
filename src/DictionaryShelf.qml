@@ -16,6 +16,8 @@ Item {
 
     // The painted board starts at (10, 2) in the 290 × 14 SVG.
     readonly property real boardTop: y + height * 2 / 14
+    readonly property real boardBottom: y + height * 11 / 14
+    readonly property real spaceBelow: Math.max(0, parent.height + parent.anchors.bottomMargin - boardBottom)
     readonly property real boardWidth: width * 270 / 290
     readonly property real pitch: boardWidth / backend.shelfSlots
     function slotCenter(index, itemWidth) {

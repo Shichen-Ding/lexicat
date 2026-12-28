@@ -155,6 +155,7 @@ ApplicationWindow {
     ShelfTool {
         id: shelfTool
         showBooks: notebook.previewDecorations || backend.shelfBooks
+        showMoon: notebook.previewDecorations || backend.shelfMoon
         background: NoticeBackground {}
     }
 
@@ -958,7 +959,16 @@ ApplicationWindow {
                 // Scale the entire shelf scene with Lexicat, retaining room for the cat.
                 width: Math.min(290 * mascot.width / 155, Math.max(0, parent.width - mascot.width))
             }
-            ShelfBooks {
+            ShelfDecoration {
+                id: shelfMoon
+                hanging: true
+                opacity: moonPlacement.dragging ? 0 : backend.moonOpacity / 100
+                objectName: "shelfMoon"
+                shelf: backend.moonSlot < backend.shelfSlots ? primaryShelf : upperShelf
+                visible: notebook.previewDecorations || backend.shelfMoon
+            }
+            ShelfDecoration {
+                hanging: false
                 id: shelfBooks
                 opacity: placement.dragging ? 0 : backend.bookOpacity / 100
                 objectName: "shelfBooks"
@@ -973,23 +983,25 @@ ApplicationWindow {
             }
         }
 
-        ShelfDrag {
-            id: placement
+        component SceneDrag: ShelfDrag {
             anchors.fill: shelfScene
-            z: editing || dragging ? 4 : 0.5
+            z: shelfTool.visible || dragging ? 4 : 0.5
             first: primaryShelf
             second: upperShelf
-            books: shelfBooks
-            editing: shelfTool.visible
+            showTargets: shelfTool.visible && !placement.dragging && !moonPlacement.dragging
+                         && shelfTool.selectedTab === (decoration.hanging ? 3 : 2)
             onPressCheck: mouse => {
-                if (editing || !recentLookups.visible) return
-                const point = recentLookups.mapFromItem(shelfBooks, mouse.x, mouse.y)
+                if (shelfTool.visible || !recentLookups.visible) return
+                const point = recentLookups.mapFromItem(decoration, mouse.x, mouse.y)
                 if (recentLookups.contains(point)) {
                     const entry = recentEntries.mapFromItem(recentLookups, point)
                     if (recentEntries.childAt(entry.x, entry.y)) mouse.accepted = false
                 }
             }
         }
+
+        SceneDrag { id: placement; decoration: shelfBooks }
+        SceneDrag { id: moonPlacement; decoration: shelfMoon }
 
         DictionaryMascot {
             id: mascot
@@ -1018,7 +1030,7 @@ ApplicationWindow {
 
             Rectangle {
                 objectName: "mascotGreeting"
-                visible: dialogue.running && !placement.dragging && !shelfTool.visible
+                visible: dialogue.running && !placement.dragging && !moonPlacement.dragging && !shelfTool.visible
                 readonly property real headX: mascot.width * (mascot.sleeping ? 90 : 85) / 155
                 width: Math.min(message.implicitWidth + 26, win.width - navigationRail.width - 16)
                 height: message.implicitHeight + 14

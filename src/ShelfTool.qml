@@ -6,6 +6,8 @@ Popup {
     id: tool
     objectName: "shelfTool"
     required property bool showBooks
+    required property bool showMoon
+    readonly property int selectedTab: tabs.currentIndex
     parent: Overlay.overlay
     modal: false
     dim: false
@@ -88,7 +90,8 @@ Popup {
             Layout.fillWidth: true
             TabButton { text: qsTr("Shelf 1") }
             TabButton { text: qsTr("Shelf 2") }
-            TabButton { text: qsTr("Books"); enabled: tool.showBooks; visible: enabled; width: visible ? tabs.availableWidth / 3 : 0 }
+            TabButton { text: qsTr("Books"); enabled: tool.showBooks; visible: enabled }
+            TabButton { text: qsTr("Moon"); enabled: tool.showMoon; visible: enabled }
             onVisibleChanged: if (visible) currentIndex = 0
         }
         ScrollView {
@@ -104,7 +107,7 @@ Popup {
                 ShelfAxis { horizontal: false; visible: tabs.currentIndex === 0 }
                 ShelfAxis { horizontal: true; second: true; visible: tabs.currentIndex === 1 }
                 ShelfAxis { horizontal: false; second: true; visible: tabs.currentIndex === 1 }
-                BookAppearance { visible: tabs.currentIndex === 2 }
+                DecorationAppearance { hanging: tabs.currentIndex === 3; visible: tabs.currentIndex >= 2 }
             }
         }
     }

@@ -3,6 +3,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 ColumnLayout {
+    id: controls
+    required property bool hanging
+    readonly property string prefix: hanging ? "moon" : "book"
     Layout.fillWidth: true
     spacing: 0
 
@@ -23,13 +26,13 @@ ColumnLayout {
                 id: choice
                 required property int index
                 readonly property int slot: (row.number - 1) * backend.shelfSlots + index
-                objectName: "bookSlot" + slot
+                objectName: controls.prefix + "Slot" + slot
                 Layout.fillWidth: true
                 Layout.preferredWidth: 40
                 Layout.minimumWidth: 0
                 text: String(index + 1)
                 Accessible.name: row.label + " · " + qsTr("Slot %1").arg(text)
-                readonly property bool selected: backend.bookSlot === slot
+                readonly property bool selected: backend[controls.prefix + "Slot"] === slot
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: selected
                 flat: true
@@ -40,13 +43,13 @@ ColumnLayout {
                     color: Qt.alpha(theme.accent, choice.selected ? 0.24 : choice.hovered ? 0.14 : 0.05)
                     border.color: choice.visualFocus || choice.selected ? theme.accent : "transparent"
                 }
-                onClicked: backend.bookSlot = slot
+                onClicked: backend[controls.prefix + "Slot"] = slot
             }
         }
     }
 
-    SlotRow { number: 1; label: qsTr("Shelf 1"); objectName: "bookSlots1" }
-    SlotRow { number: 2; label: qsTr("Shelf 2"); objectName: "bookSlots2" }
+    SlotRow { number: 1; label: qsTr("Shelf 1"); objectName: controls.prefix + "Slots1" }
+    SlotRow { number: 2; label: qsTr("Shelf 2"); objectName: controls.prefix + "Slots2" }
 
     component Adjustment: RowLayout {
         required property string label
@@ -76,18 +79,18 @@ ColumnLayout {
     TextMetrics { id: opacityLabel; text: qsTr("Opacity") }
     Adjustment {
         label: sizeLabel.text
-        control.objectName: "bookSize"
+        control.objectName: controls.prefix + "Size"
         control.from: 25
         control.to: 150
-        control.value: backend.bookSize
-        control.onMoved: backend.bookSize = Math.round(control.value)
+        control.value: backend[controls.prefix + "Size"]
+        control.onMoved: backend[controls.prefix + "Size"] = Math.round(control.value)
     }
     Adjustment {
         label: opacityLabel.text
-        control.objectName: "bookOpacity"
+        control.objectName: controls.prefix + "Opacity"
         control.from: 0
         control.to: 100
-        control.value: backend.bookOpacity
-        control.onMoved: backend.bookOpacity = Math.round(control.value)
+        control.value: backend[controls.prefix + "Opacity"]
+        control.onMoved: backend[controls.prefix + "Opacity"] = Math.round(control.value)
     }
 }

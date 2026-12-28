@@ -4493,27 +4493,30 @@ void Backend::reloadAppearanceSettings()
         m_booksUnlocked = unlocked;
         emit booksUnlockedChanged();
     }
-    const bool books = unlocked && m_appearanceSettings.value("shelfBooks").toBool();
-    if (books != m_shelfBooks) {
-        m_shelfBooks = books;
-        emit shelfBooksChanged();
-    }
-    const int slot = m_appearanceSettings.value("bookSlot", 0).toInt();
-    const int bookSlot = slot >= 0 && slot < 2 * shelfSlots() ? slot : 0;
-    if (bookSlot != m_bookSlot) {
-        m_bookSlot = bookSlot;
-        emit bookSlotChanged();
-    }
-    const int bookSize = qBound(25, m_appearanceSettings.value("bookSize", 60).toInt(), 150);
-    if (bookSize != m_bookSize) {
-        m_bookSize = bookSize;
-        emit bookSizeChanged();
-    }
-    const int bookOpacity = qBound(0, m_appearanceSettings.value("bookOpacity", 45).toInt(), 100);
-    if (bookOpacity != m_bookOpacity) {
-        m_bookOpacity = bookOpacity;
-        emit bookOpacityChanged();
-    }
+    const auto update = [this](auto &field, auto value, auto changed) {
+        if (field != value) {
+            field = value;
+            (this->*changed)();
+        }
+    };
+    const auto slot = [this](const char *key, int fallback) {
+        const int saved = m_appearanceSettings.value(key, fallback).toInt();
+        return saved >= 0 && saved < 2 * shelfSlots() ? saved : fallback;
+    };
+    const auto size = [this](const char *key) {
+        return qBound(25, m_appearanceSettings.value(key, 60).toInt(), 150);
+    };
+    const auto opacity = [this](const char *key, int fallback) {
+        return qBound(0, m_appearanceSettings.value(key, fallback).toInt(), 100);
+    };
+    update(m_shelfBooks, unlocked && m_appearanceSettings.value("shelfBooks").toBool(), &Backend::shelfBooksChanged);
+    update(m_bookSlot, slot("bookSlot", 0), &Backend::bookSlotChanged);
+    update(m_bookSize, size("bookSize"), &Backend::bookSizeChanged);
+    update(m_bookOpacity, opacity("bookOpacity", 45), &Backend::bookOpacityChanged);
+    update(m_shelfMoon, unlocked && m_appearanceSettings.value("shelfMoon").toBool(), &Backend::shelfMoonChanged);
+    update(m_moonSlot, slot("moonSlot", 6), &Backend::moonSlotChanged);
+    update(m_moonSize, size("moonSize"), &Backend::moonSizeChanged);
+    update(m_moonOpacity, opacity("moonOpacity", 80), &Backend::moonOpacityChanged);
     auto shelf = m_appearanceSettings.value("shelfPosition", QPoint(100, 82)).toPoint();
     shelf.setX(qBound(0, shelf.x(), 120));
     shelf.setY(qBound(0, shelf.y(), 100));
@@ -4574,6 +4577,38 @@ void Backend::setBookOpacity(int percent)
     if (percent < 0 || percent > 100 || percent == m_bookOpacity)
         return;
     m_appearanceSettings.setValue("bookOpacity", percent);
+    reloadAppearanceSettings();
+}
+
+void Backend::setShelfMoon(bool visible)
+{
+    if (!m_booksUnlocked || visible == m_shelfMoon)
+        return;
+    m_appearanceSettings.setValue("shelfMoon", visible);
+    reloadAppearanceSettings();
+}
+
+void Backend::setMoonSlot(int slot)
+{
+    if (slot < 0 || slot >= 2 * shelfSlots() || slot == m_moonSlot)
+        return;
+    m_appearanceSettings.setValue("moonSlot", slot);
+    reloadAppearanceSettings();
+}
+
+void Backend::setMoonSize(int percent)
+{
+    if (percent < 25 || percent > 150 || percent == m_moonSize)
+        return;
+    m_appearanceSettings.setValue("moonSize", percent);
+    reloadAppearanceSettings();
+}
+
+void Backend::setMoonOpacity(int percent)
+{
+    if (percent < 0 || percent > 100 || percent == m_moonOpacity)
+        return;
+    m_appearanceSettings.setValue("moonOpacity", percent);
     reloadAppearanceSettings();
 }
 
