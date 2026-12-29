@@ -294,11 +294,23 @@ jobs:
                 if (!labels(finalSource).includes(accepted) || labels(finalSource).includes(pending) || labels(finalSource).includes('guild-quest')) {
                   return reply('The design’s final labels could not be verified. A maintainer should check them before starting the linked implementation.');
                 }
-                return markedReply(acknowledgmentMarker,
+                await markedReply(acknowledgmentMarker,
                   'Design accepted! 🎨 Thank you for sharing this artwork. Original designer: \x60' + credit + '\x60. ' +
                   'A separate [implementation quest #' + target.number + '](' + web + '/issues/' + target.number + ') ' +
                   'is linked to Development #13. Use \x60Closes #' + target.number + '\x60 in the PR. The original design stays here as the source of truth, and the implementation must preserve credit. ' +
-                  'The proposal is not itself a claimable implementation quest.');
+                  'The original proposal is archived after implementation quest creation; the implementation remains open.'); 
+                const sourceBeforeClose = await get();
+                if (!labels(sourceBeforeClose).includes(accepted) || labels(sourceBeforeClose).includes(pending) || labels(sourceBeforeClose).includes('guild-quest') || labels(sourceBeforeClose).includes(impl)) {
+                  return reply('The accepted source changed before it could be archived. Please check it manually.');
+                }
+                if (sourceBeforeClose.state === 'open') {
+                  await request('PATCH', issuePath, {state:'closed',state_reason:'completed'});
+                }
+                const archived = await get();
+                if (archived.state !== 'closed') {
+                  return reply('Design accepted and implementation linked, but I could not verify closure of the original proposal. Please retry /approve-design or close it manually.');
+                }
+                return;
               }
               if (cmd === '/approve') {
                 if (!await isMaintainer()) return reply('Only a repository maintainer may approve a proposal.');
