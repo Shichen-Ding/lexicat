@@ -4469,7 +4469,7 @@ static QString decorationMilestone(const QString &kind)
 {
     if (kind == "chest") return {}; // Always available.
     if (kind == "book") return "booksSentenceGoalMet";
-    if (kind == "moon" || kind == "fan" || kind == "vase"
+    if (kind == "clock" || kind == "moon" || kind == "fan" || kind == "vase"
         || kind == "snowman" || kind == "stack" || kind == "bookworm"
         || kind == "figure" || kind == "trophy")
         return kind + "Unlocked";
@@ -4504,7 +4504,10 @@ void Backend::grantDecorations(const QStringList &milestones)
 void Backend::recordLaunch(const QDateTime &localTime)
 {
     QStringList milestones;
-    if (localTime.time().hour() >= 22)
+    const int hour = localTime.time().hour();
+    if (hour >= 5 && hour < 7)
+        milestones.append("clockUnlocked");
+    else if (hour >= 22)
         milestones.append("moonUnlocked");
     const auto month = localTime.date().month();
     if (month >= 3 && month <= 5)

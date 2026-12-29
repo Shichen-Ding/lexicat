@@ -127,6 +127,7 @@ ColumnLayout {
             case "book":
             case "stack":
             case "bookworm": return qsTr("Record %1 sentences.").arg(sentenceGoal)
+            case "clock": return qsTr("Open Lexicat early in the morning.")
             case "moon": return qsTr("Open Lexicat late at night.")
             case "trophy": return qsTr("Earn your first Gold word.")
             case "vase": return qsTr("Open Lexicat when the flowers bloom.")

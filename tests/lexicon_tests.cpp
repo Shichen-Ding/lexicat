@@ -1239,6 +1239,8 @@ private slots:
         QTemporaryDir dir;
         {
             Backend backend(dir.path());
+            backend.recordLaunch(QDateTime(QDate(2026, 10, 1), QTime(4, 59, 59)));
+            backend.recordLaunch(QDateTime(QDate(2026, 10, 1), QTime(7, 0)));
             backend.recordLaunch(QDateTime(QDate(2026, 11, 30), QTime(21, 59)));
             backend.recordLaunch(QDateTime(QDate(2026, 9, 1), QTime(0, 0)));
             QCOMPARE(backend.unlockedDecorations(), QStringList{"shelfChest"});
@@ -1258,6 +1260,12 @@ private slots:
             QVERIFY(backend.saveSentence("elm", "noun", "Tree", "An elm."));
             QVERIFY(!backend.unlockedDecorations().contains("shelfTrophy"));
             QVERIFY(!backend.unlockedDecorations().contains("shelfFigure"));
+            QVERIFY(!backend.unlockedDecorations().contains("shelfClock"));
+            backend.recordLaunch(QDateTime(QDate(2026, 10, 1), QTime(5, 0)));
+            QVERIFY(backend.newDecorations().contains("clock"));
+            backend.acknowledgeDecoration("clock");
+            backend.recordLaunch(QDateTime(QDate(2026, 10, 2), QTime(6, 0)));
+            QVERIFY(!backend.newDecorations().contains("clock"));
             QVERIFY(!backend.unlockedDecorations().contains("shelfVase"));
             backend.recordLaunch(QDateTime(QDate(2026, 3, 1), QTime(0, 0)));
             QVERIFY(backend.newDecorations().contains("vase"));
@@ -1279,6 +1287,7 @@ private slots:
         QCOMPARE(reopened.decorations().value("chestSlot").toInt(), 12);
         QVERIFY(reopened.unlockedDecorations().contains("shelfTrophy"));
         QVERIFY(reopened.unlockedDecorations().contains("shelfMoon"));
+        QVERIFY(reopened.unlockedDecorations().contains("shelfClock"));
         QVERIFY(reopened.unlockedDecorations().contains("shelfFan"));
         QVERIFY(reopened.unlockedDecorations().contains("shelfVase"));
         QVERIFY(reopened.decorations().value("shelfSnowman").toBool());
@@ -1813,6 +1822,12 @@ private slots:
         QVERIFY(backend.saveSentence("oak", "noun", "A tree", "An oak."));
         QVERIFY(backend.collectionUnlocked());
         QVERIFY(!backend.booksUnlocked());
+        QCOMPARE(backend.newDecorations().size(), 6);
+        auto *clockHint = store->findChild<QQuickItem *>("clockDescription");
+        QVERIFY(clockHint);
+        QCOMPARE(clockHint->property("text").toString(), QString("Open Lexicat early in the morning."));
+        backend.recordLaunch(QDateTime(QDate(2026, 6, 1), QTime(6, 59, 59)));
+        QVERIFY(backend.newDecorations().contains("clock"));
         QCOMPARE(backend.newDecorations().size(), 7);
         auto *vaseHint = store->findChild<QQuickItem *>("vaseDescription");
         QVERIFY(vaseHint);
