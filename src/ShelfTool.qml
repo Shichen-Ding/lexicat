@@ -16,6 +16,7 @@ Popup {
         {key: "vase", label: qsTr("Eucalyptus vase"), toggle: "shelfVase"},
         {key: "pumpkin", label: qsTr("Carved pumpkin"), toggle: "shelfPumpkin"},
         {key: "snowman", label: qsTr("Snowman"), toggle: "shelfSnowman"},
+        {key: "egg", label: qsTr("Easter Egg"), toggle: "shelfEgg"},
         {key: "bookworm", label: qsTr("Bookworm"), toggle: "shelfBookworm"},
         {key: "stack", label: qsTr("Book stack"), toggle: "shelfStack"},
         {key: "figure", label: qsTr("Lexicat figure"), toggle: "shelfFigure"},

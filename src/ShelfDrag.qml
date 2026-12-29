@@ -112,19 +112,21 @@ Item {
         readonly property bool isChest: placementLayer.decoration === placementLayer.chest
         readonly property bool pumpkin: placementLayer.decoration.kind === "pumpkin"
         readonly property bool vase: placementLayer.decoration.kind === "vase"
+        readonly property bool egg: placementLayer.decoration.kind === "egg"
+        readonly property bool swings: egg || placementLayer.decoration.hanging
         readonly property bool interactive: placementLayer.canSpin || fan || isChest || pumpkin
-            || ((vase || placementLayer.decoration.hanging) && placementLayer.motionEnabled)
+            || ((vase || swings) && placementLayer.motionEnabled)
         activeFocusOnTab: interactive
         Accessible.ignored: !interactive
         Accessible.role: fan || pumpkin ? Accessible.CheckBox : Accessible.Button
         Accessible.name: placementLayer.decoration.kind === "moon" ? qsTr("Star and moon")
             : placementLayer.decoration.kind === "charm" ? qsTr("Teru Teru")
             : placementLayer.canSpin ? qsTr("Pinwheel") : isChest ? qsTr("Chest") : pumpkin ? qsTr("Carved pumpkin")
-            : vase ? qsTr("Eucalyptus vase") : qsTr("Fan power")
+            : egg ? qsTr("Easter Egg") : vase ? qsTr("Eucalyptus vase") : qsTr("Fan power")
         Accessible.checked: pumpkin ? backend.decorations.pumpkinLit : fan && backend.decorations.fanPower
         Accessible.onPressAction: activate()
         function activate() {
-            if (placementLayer.decoration.hanging) placementLayer.swingRequested()
+            if (swings) placementLayer.swingRequested()
             else if (placementLayer.canSpin) placementLayer.spinRequested()
             else if (isChest) placementLayer.openRequested()
             else if (vase && placementLayer.motionEnabled) placementLayer.decoration.wiggleLeaves(true)

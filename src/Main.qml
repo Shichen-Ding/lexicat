@@ -983,8 +983,8 @@ ApplicationWindow {
                 opacity: moving ? 0 : alphaPercent / 100
             }
             Ornament { id: shelfBooks; kind: "book"; toggle: "shelfBooks"; moving: placement.dragging }
-            component HangingOrnament: Ornament {
-                id: hangingArt
+            component SwayingOrnament: Ornament {
+                id: swayingArt
                 property real swingProgress: 1
                 readonly property bool canSwing: visible && !moving && navigationRail.motionEnabled
                 onCanSwingChanged: if (!canSwing) { swing.stop(); swingProgress = 1 }
@@ -994,14 +994,14 @@ ApplicationWindow {
                 function nudge() { if (canSwing) swing.restart() }
                 NumberAnimation {
                     id: swing
-                    target: hangingArt
+                    target: swayingArt
                     property: "swingProgress"
                     from: 0
                     to: 1
                     duration: 1500
                 }
             }
-            HangingOrnament {
+            SwayingOrnament {
                 id: shelfMoon
                 kind: "moon"
                 toggle: "shelfMoon"
@@ -1037,10 +1037,18 @@ ApplicationWindow {
             Ornament { id: shelfVase; kind: "vase"; toggle: "shelfVase"; moving: vasePlacement.dragging }
             Ornament { id: shelfPumpkin; kind: "pumpkin"; toggle: "shelfPumpkin"; moving: pumpkinPlacement.dragging }
             Ornament { id: shelfSnowman; kind: "snowman"; toggle: "shelfSnowman"; moving: snowmanPlacement.dragging }
+            SwayingOrnament {
+                id: shelfEgg
+                kind: "egg"
+                toggle: "shelfEgg"
+                moving: eggPlacement.dragging
+                transformOrigin: Item.Bottom
+                rotation: sway(4) * 0.6
+            }
             Ornament { id: shelfBookworm; kind: "bookworm"; toggle: "shelfBookworm"; moving: bookwormPlacement.dragging }
             Ornament { id: shelfStack; kind: "stack"; toggle: "shelfStack"; moving: stackPlacement.dragging }
             Ornament { id: shelfFigure; kind: "figure"; toggle: "shelfFigure"; moving: figurePlacement.dragging }
-            HangingOrnament {
+            SwayingOrnament {
                 id: shelfCharm
                 kind: "charm"
                 toggle: "shelfCharm"
@@ -1123,6 +1131,7 @@ ApplicationWindow {
         SceneDrag { id: vasePlacement; decoration: shelfVase }
         SceneDrag { id: pumpkinPlacement; decoration: shelfPumpkin }
         SceneDrag { id: snowmanPlacement; decoration: shelfSnowman }
+        SceneDrag { id: eggPlacement; decoration: shelfEgg; onSwingRequested: shelfEgg.nudge() }
         SceneDrag { id: bookwormPlacement; decoration: shelfBookworm }
         SceneDrag { id: stackPlacement; decoration: shelfStack }
         SceneDrag { id: figurePlacement; decoration: shelfFigure }

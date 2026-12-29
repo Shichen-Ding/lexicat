@@ -1234,6 +1234,27 @@ private slots:
         QCOMPARE(QJsonDocument::fromVariant(reopened.notebook()), NotebookStore::read(dir.path()));
     }
 
+    void easterEggMilestone()
+    {
+        for (const auto &day : {QDate(1954, 4, 18), QDate(1981, 4, 19), QDate(2026, 4, 5),
+                               QDate(2027, 3, 28), QDate(2038, 4, 25)}) {
+            QTemporaryDir dir;
+            {
+                Backend backend(dir.path());
+                backend.recordLaunch(QDateTime(day.addDays(-1), QTime(23, 59)));
+                backend.recordLaunch(QDateTime(day.addDays(1), QTime(0, 0)));
+                QVERIFY(!backend.unlockedDecorations().contains("shelfEgg"));
+                backend.recordLaunch(QDateTime(day, QTime(0, 0)));
+                QVERIFY(backend.unlockedDecorations().contains("shelfVase"));
+                QVERIFY(backend.newDecorations().contains("egg"));
+                backend.acknowledgeDecoration("egg");
+                backend.recordLaunch(QDateTime(day, QTime(23, 59)));
+                QVERIFY(!backend.newDecorations().contains("egg"));
+            }
+            QVERIFY(Backend(dir.path()).unlockedDecorations().contains("shelfEgg"));
+        }
+    }
+
     void decorationMilestones()
     {
         QTemporaryDir dir;
@@ -2204,12 +2225,27 @@ private slots:
             QTRY_COMPARE(pivot->property("angle").toReal(), 0.0);
         }
         QCOMPARE(vase->position(), vasePosition);
+        backend.recordLaunch(QDateTime(QDate(2027, 3, 28), QTime(12, 0)));
+        backend.setDecoration("shelfEgg", 1);
+        auto *egg = root->findChild<QQuickItem *>("shelfEgg");
+        QVERIFY(egg && egg->isVisible());
+        QTRY_COMPARE(egg->property("status").toInt(), 1);
+        QVERIFY(backend.canStandOnFloor("egg"));
+        backend.setDecoration("eggSlot", backend.decorations().value("vaseSlot").toInt());
+        QCOMPARE(egg->position().x() + egg->width() / 2, vasePosition.x() + vase->width() / 2);
+        clickArt(egg);
+        if (motion) {
+            QTRY_VERIFY(qAbs(egg->rotation()) > 1);
+            QTRY_COMPARE(egg->rotation(), 0.0);
+        }
         clickArt(charm);
         backend.setAnimationsEnabled(false);
         clickArt(moon);
+        clickArt(egg);
         clickArt(vase);
         QTest::qWait(100);
         QCOMPARE(pivot->property("angle").toReal(), 0.0);
+        QCOMPARE(egg->rotation(), 0.0);
         QCOMPARE(charm->rotation(), 0.0);
         QCOMPARE(moon->property("swingProgress").toReal(), 1.0);
         dragDecoration(pumpkin, QPoint(410, 80));
