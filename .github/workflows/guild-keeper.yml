@@ -2,6 +2,8 @@ name: Lexicat Guild Keeper
 "on":
   issue_comment:
     types: [created]
+  issues:
+    types: [opened]
 
 # The default Actions token is intentionally powerless.
 permissions: {}
@@ -10,9 +12,9 @@ jobs:
   respond:
     if: >-
       github.repository == 'Shichen-Ding/lexicat' &&
-      github.event.comment.user.type == 'User' &&
       !github.event.issue.pull_request &&
-      contains(github.event.comment.body, '/') &&
+      ((github.event_name == 'issue_comment' && github.event.comment.user.type == 'User' && contains(github.event.comment.body, '/')) ||
+       (github.event_name == 'issues' && github.event.issue.user.type == 'User' && contains(github.event.issue.labels.*.name, 'guild-proposal'))) &&
       vars.GUILD_APP_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -27,10 +29,12 @@ jobs:
           node <<'NODE'
           const fs = require('node:fs');
           const e = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-          const commands = ['/claim','/unclaim','/help','/quests','/feedback','/approve'];
-          if (e.action === 'created' && e.comment?.user?.type === 'User' &&
-              !e.issue?.pull_request && commands.includes(e.comment?.body?.trim()) &&
-              process.env.GITHUB_RUN_ATTEMPT === '1') {
+          const commands = ['/claim','/unclaim','/help','/quests','/feedback','/approve','/review','/approve-design'];
+          const command = process.env.GITHUB_EVENT_NAME === 'issue_comment' && e.action === 'created' &&
+            e.comment?.user?.type === 'User' && commands.includes(e.comment?.body?.trim());
+          const opened = process.env.GITHUB_EVENT_NAME === 'issues' && e.action === 'opened' &&
+            e.issue?.user?.type === 'User' && e.issue?.labels?.some(l=>l.name==='guild-proposal');
+          if ((command || opened) && !e.issue?.pull_request && process.env.GITHUB_RUN_ATTEMPT === '1') {
             fs.appendFileSync(process.env.GITHUB_OUTPUT, 'run=yes\n');
           }
           NODE
@@ -49,9 +53,10 @@ jobs:
         if: steps.gate.outputs.run == 'yes'
         env:
           GUILD_TOKEN: ${{ steps.app-token.outputs.token }}
+          GUILD_APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
         run: |
           node <<'NODE'
-          const handle = async function handle(event, request) {
+          const handle = async function handle(event, request, appSlug) {
             const fullRepo = 'Shichen-Ding/lexicat';
             const base = '/repos/' + fullRepo;
             const web = 'https://github.com/' + fullRepo;
@@ -62,21 +67,83 @@ jobs:
             const feedback = web + '/discussions/23';
             const dept = {'design & illustration':10, 'language & documentation':11, 'testing & quality assurance':12, development:13};
             const fallback = 'guild-in-progress';
-            const cmd = event.comment?.body?.trim();
-            const actor = event.comment?.user?.login;
+            const opened = event.action === 'opened' && !event.comment;
+            const cmd = opened ? '/review' : event.comment?.body?.trim();
+            const actor = opened ? event.issue?.user?.login : event.comment?.user?.login;
+            const actorType = opened ? event.issue?.user?.type : event.comment?.user?.type;
+            const botLogin = typeof appSlug === 'string' && /^[a-z0-9-]+$/i.test(appSlug) ? (appSlug + '[bot]').toLowerCase() : null;
             const n = event.issue?.number;
-            if (event.action !== 'created' || event.repository?.full_name?.toLowerCase() !== fullRepo.toLowerCase()
-                || event.issue?.pull_request || event.comment?.user?.type !== 'User'
+            if ((!opened && event.action !== 'created') || event.repository?.full_name?.toLowerCase() !== fullRepo.toLowerCase()
+                || event.issue?.pull_request || actorType !== 'User'
                 || !actor || !/^[A-Za-z0-9-]{1,39}$/.test(actor) || !Number.isSafeInteger(n) || n <= 0
-                || !['/claim','/unclaim','/help','/quests','/feedback','/approve'].includes(cmd)) return;
+                || !['/claim','/unclaim','/help','/quests','/feedback','/approve','/review','/approve-design'].includes(cmd)) return;
           
             const issuePath = base + '/issues/' + n;
-            const commentPath = base + '/issues/comments/' + event.comment.id;
+            const commentPath = base + '/issues/comments/' + (event.comment?.id || 0);
             const get = async () => (await request('GET', issuePath)).data;
             const labels = i => (i.labels || []).map(x => typeof x === 'string' ? x : x.name);
             const owners = i => (i.assignees || []).map(x => x.login.toLowerCase());
             const mine = actor.toLowerCase();
             const reply = async text => request('POST', issuePath + '/comments', {body:'🐈 **Guild Keeper**\n\n' + text});
+            const pending = 'guild-proposal';
+            const accepted = 'guild-design-accepted';
+            const impl = 'guild-implementation';
+            const isOurBot = u => botLogin && u?.type === 'Bot' && u?.login?.toLowerCase() === botLogin;
+            const linesHave = (body, marker) => typeof body === 'string' && body.split(/\r?\n/).some(l => l.trim() === marker);
+            const paginate = async (path, query) => {
+              const all = [];
+              for (let page=1; page<=1000; page++) {
+                const r = await request('GET', path + '?' + query + '&per_page=100&page=' + page);
+                if (!Array.isArray(r.data)) throw new Error('Invalid paginated GitHub response.');
+                all.push(...r.data);
+                if (r.data.length < 100) return all;
+              }
+              throw new Error('Pagination limit exceeded; manual review required.');
+            };
+            const markedReply = async (marker, text) => {
+              if (!botLogin) throw new Error('Bot identity unavailable for deduplication.');
+              const comments = await paginate(issuePath + '/comments','sort=created&direction=asc');
+              if (comments.some(c => isOurBot(c.user) && linesHave(c.body, marker))) return;
+              await reply(text + '\n\n' + marker);
+            };
+            const hasValidLogin = name => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(name) && !name.includes('--');
+            // Exact issue-form headings outside fenced code. The SVG is only parsed as text.
+            const formFields = body => {
+              const fields = new Map();
+              if (typeof body !== 'string') return fields;
+              let name = null, fence = null;
+              for (const line of body.split(/\r?\n/)) {
+                const matchFence = line.match(/^\s*([\x60~]{3,})(.*)$/);
+                if (matchFence) {
+                  const run = matchFence[1];
+                  if (!fence && [...run].every(c=>c===run[0])) fence = run;
+                  else if (fence && run[0]===fence[0] && run.length>=fence.length && [...run].every(c=>c===run[0]) && !matchFence[2].trim()) fence = null;
+                }
+                const head = !fence && line.match(/^###\s+(.+?)\s*$/);
+                if (head) {
+                  name = head[1].toLowerCase();
+                  if (fields.has(name)) fields.set(name, null);
+                  else fields.set(name, []);
+                } else if (name && fields.get(name)) fields.get(name).push(line);
+              }
+              return new Map([...fields].map(([k,v])=>[k,v===null?null:v.join('\n').trim()]));
+            };
+            const filled = t => typeof t === 'string' && !!t.trim() && t.trim().toLowerCase() !== '_no response_';
+            const decorationTitle = i => typeof i.title === 'string' && /^\[Decoration\](?:\s|$)/i.test(i.title);
+            const hasSubmittedSVG = fields => filled(fields.get('svg — default state')) ||
+              (fields.has('svg — default state') && fields.get('svg — default state') === null);
+            const validSVG = v => {
+              if (!filled(v)) return false;
+              const fenced = v.match(/^\x60{3,}svg[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3,}[ \t]*$/i);
+              return !!fenced && /<svg(?:\s|>)[\s\S]*<\/svg\s*>/i.test(fenced[1]);
+            };
+            const cleanName = name => name.replace(/[@<>]/g, ch=>({'@':'＠','<':'＜','>':'＞'})[ch]);
+            const safeMarkdown = name => cleanName(name).replace(/[\\\x60*_{}\[\]()#+!|]/g, ch=>'\\'+ch);
+            const isMaintainer = async () => {
+              if (mine === event.repository.owner?.login?.toLowerCase() && event.comment?.author_association === 'OWNER') return true;
+              const perm = await request('GET', base + '/collaborators/' + encodeURIComponent(actor) + '/permission', undefined, [403,404]);
+              return perm.status === 200 && (['admin','maintain'].includes(perm.data.role_name) || perm.data.permission === 'admin');
+            };
             const removeLabel = async name => request('DELETE', issuePath + '/labels/' + encodeURIComponent(name), undefined, [404]);
             const parent = async () => {
               const r = await request('GET', issuePath + '/parent', undefined, [404]);
@@ -105,13 +172,26 @@ jobs:
             };
             try {
               // Read the current comment, not just the queued webhook, and reject edited/deleted commands.
-              if (!Number.isSafeInteger(event.comment.id)) return;
-              const currentComment = await request('GET', commentPath, undefined, [404]);
-              if (currentComment.status === 404 || currentComment.data?.body?.trim() !== cmd
-                || currentComment.data?.user?.login?.toLowerCase() !== mine
-                || currentComment.data?.updated_at !== currentComment.data?.created_at) return;
+              if (!opened) {
+                if (!Number.isSafeInteger(event.comment.id)) return;
+                const currentComment = await request('GET', commentPath, undefined, [404]);
+                if (currentComment.status === 404 || currentComment.data?.body?.trim() !== cmd
+                  || currentComment.data?.user?.login?.toLowerCase() !== mine
+                  || currentComment.data?.updated_at !== currentComment.data?.created_at) return;
+              }
               const i = await get();
               if (i.pull_request) return;
+              if (cmd === '/review') {
+                if (i.state !== 'open' || !labels(i).includes(pending) ||
+                    labels(i).includes('guild-quest') || labels(i).includes(accepted)) {
+                  if (!opened) return reply('This issue is not an open pending Guild proposal. No review acknowledgment is needed.');
+                  return;
+                }
+                return markedReply('<!-- guild-review-ack:' + n + ' -->',
+                  'Thank you for bringing your idea to the Guild! 🐾 It is now waiting for a maintainer to review the scope and any submitted work. ' +
+                  'This is not an approved quest yet, so please wait for approval before starting work or submitting a PR. ' +
+                  'You can discuss details here in the meantime. [Guild Hall](' + hall + ')');
+              }
               if (cmd === '/help') return reply(
                 '**Commands** — post a command alone as a new issue comment.\n\n' +
                 '- `/claim` — claim an available, approved quest and start working.\n' +
@@ -119,7 +199,9 @@ jobs:
                 '- `/quests` — discover available quests and your assignments.\n' +
                 '- `/feedback` — suggest improvements to the Guild Keeper.\n' +
                 '- `/help` — see this list.\n' +
-                '- `/approve` (maintainers only) — approve a proposal and place it on the board. Event eligibility remains a separate maintainer decision.\n\n' +
+                '- /review — acknowledge an existing pending Guild proposal (only once).\n' +
+                '- /approve (maintainers only) — approve a proposal and place it on the board. Event eligibility stays separate.\n' +
+                '- /approve-design (maintainers only) — accept a completed decoration and create a linked development implementation quest.\n\n' +
                 '[Visit the Guild Hall](' + hall + ')');
               if (cmd === '/quests') return reply(
                 '- [Available quests](' + available + ')\n- [All open quests](' + board + ')\n- [Your assigned quests](' + personal(actor) + ')\n- [Guild Hall](' + hall + ')');
@@ -128,13 +210,101 @@ jobs:
               if (i.state !== 'open' || Object.values(dept).includes(n))
                 return reply('That command only applies to open quest or proposal issues, not closed issues or department noticeboards. [Quest board](' + board + ')');
               const kinds = department(i);
-              if (cmd === '/approve') {
-                let maintainer = mine === event.repository.owner?.login?.toLowerCase() && event.comment.author_association === 'OWNER';
-                if (!maintainer) {
-                  const perm = await request('GET', base + '/collaborators/' + encodeURIComponent(actor) + '/permission', undefined, [403,404]);
-                  maintainer = perm.status === 200 && (['admin','maintain'].includes(perm.data.role_name) || perm.data.permission === 'admin');
+              if (cmd === '/approve-design') {
+                if (!await isMaintainer()) return reply('Only a repository maintainer may accept a decoration design.');
+                if (!botLogin) throw new Error('Bot identity unavailable for implementation deduplication.');
+                if (!decorationTitle(i) || kinds.length !== 1 || kinds[0] !== 'design & illustration' ||
+                    (!labels(i).includes(pending) && !labels(i).includes(accepted)) ||
+                    labels(i).includes('guild-quest') || labels(i).includes(impl)) {
+                  return reply('Please use this command only on a pending or accepted [Decoration] design submission with exactly the Design & Illustration department label. Existing quests and implementation issues are not eligible.');
                 }
-                if (!maintainer) return reply('Only a repository maintainer may approve a proposal.');
+                const fields = formFields(i.body);
+                const object = fields.get('object name');
+                const designer = fields.get('designer github username');
+                if (!filled(object) || object.length > 100 || /[\r\n\x00-\x1f]/.test(object) || !filled(designer) || !hasValidLogin(designer)) {
+                  return reply('Please correct the Object name and Designer GitHub username fields before accepting the design. A single, valid GitHub username is required for credit.');
+                }
+                if (!validSVG(fields.get('svg — default state'))) {
+                  return reply('A complete default-state SVG in its original form field is required before accepting the design. Concept-only proposals can use /approve instead.');
+                }
+                const lookup = await request('GET', '/users/' + encodeURIComponent(designer), undefined, [404]);
+                if (lookup.status !== 200 || lookup.data?.type !== 'User' || lookup.data?.login?.toLowerCase() !== designer.toLowerCase()) {
+                  return reply('The Designer GitHub username does not identify a verified user account. Please correct it before accepting the design.');
+                }
+                const credit = lookup.data.login;
+                const sourceMarker = '<!-- guild-design-source:' + n + ' -->';
+                const acknowledgmentMarker = '<!-- guild-design-accepted:' + n + ' -->';
+                const sourceUrl = web + '/issues/' + n;
+                const all = await paginate(base + '/issues', 'state=all&labels=' + encodeURIComponent(impl));
+                let matches = all.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));
+                // If the API ever drops or a maintainer removes the implementation label, still
+                // find the original marker before creating anything. Do not create a duplicate.
+                if (!matches.length) {
+                  const everyIssue = await paginate(base + '/issues', 'state=all');
+                  matches = everyIssue.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));
+                }
+                if (matches.length > 1 || (matches.length === 1 && !isOurBot(matches[0].user))) {
+                  return reply('I found conflicting implementation records for this source. A maintainer needs to resolve them; I did not create another quest.');
+                }
+                let target = matches[0];
+                if (!target) {
+                  if (labels(i).includes(accepted)) return reply('The design is already marked accepted but its implementation record is missing. Please restore the link manually; I did not create another quest.');
+                  const hub = (await request('GET', base + '/issues/13')).data;
+                  if (hub.state !== 'open' || hub.pull_request) return reply('Development department #13 is unavailable. Design approval remains pending.');
+                  const title = 'Quest: Implement ' + cleanName(object) + ' decoration (#' + n + ', ' + credit + ')';
+                  const body = [
+                    sourceMarker,
+                    '',
+                    '## Quest objective',
+                    'Implement **' + safeMarkdown(object) + '**, the accepted decoration from [design submission #' + n + '](' + sourceUrl + ').',
+                    'Original designer: \x60' + credit + '\x60 (GitHub username). Keep the designer credit separate from the implementer.',
+                    '',
+                    '## Scope and acceptance criteria',
+                    '- [ ] Use the accepted original art from the linked source. Preserve its SVG states and intended aesthetic; follow the source for placement, interaction, item description and optional unlock condition.',
+                    '- [ ] Review and sanitize SVG as data before integrating it; do not execute untrusted SVG or external references.',
+                    '- [ ] Credit the original designer — \x60' + credit + '\x60 — in the decoration’s in-app object description.',
+                    '- [ ] Verify the decoration renders and interacts as described, in each relevant state and with no avoidable resource or animation regressions.',
+                    '- [ ] Include a screenshot or recording and test evidence in the PR.',
+                    '',
+                    'Comment \x60/claim\x60 to request this implementation quest before starting. Link the PR to this implementation issue, not the design source; use \x60Closes #<this quest number>\x60 once known.',
+                    '',
+                    '[Guild Hall](' + hall + ') · Development department #13'
+                  ].join('\n');
+                  const created = await request('POST', base + '/issues', {title,body,labels:['development','guild-quest',impl]});
+                  target = created.data;
+                }
+                if (!Number.isSafeInteger(target?.number) || target.number === n)
+                  throw new Error('Invalid implementation issue response.');
+                const targetPath = base + '/issues/' + target.number;
+                target = (await request('GET', targetPath)).data;
+                if (!isOurBot(target.user) || !linesHave(target.body, sourceMarker) ||
+                    target.pull_request || !['development','guild-quest',impl].every(l=>labels(target).includes(l)) ||
+                    labels(target).includes(pending)) {
+                  return reply('The implementation record could not be verified. Please review it before accepting the design; I did not create a duplicate.');
+                }
+                const p = await request('GET', targetPath + '/parent', undefined, [404]);
+                if (p.status !== 404 && !sameParent(p.data, 13)) return reply('The implementation quest has an unexpected parent; please resolve it manually before design acceptance.');
+                if (p.status === 404) await request('POST', base + '/issues/13/sub_issues', {sub_issue_id:target.id,replace_parent:false});
+                const linked = await request('GET', targetPath + '/parent', undefined, [404]);
+                if (linked.status !== 200 || !sameParent(linked.data,13)) return reply('I could not verify the development parent link. Design approval remains pending.');
+                await request('POST', issuePath + '/labels', {labels:[accepted]});
+                if (!labels(await get()).includes(accepted)) return reply('I could not verify the accepted-design label. Please review the linked implementation quest and retry.');
+                await removeLabel(pending);
+                const finalSource = await get();
+                if (!labels(finalSource).includes(accepted) || labels(finalSource).includes(pending) || labels(finalSource).includes('guild-quest')) {
+                  return reply('The design’s final labels could not be verified. A maintainer should check them before starting the linked implementation.');
+                }
+                return markedReply(acknowledgmentMarker,
+                  'Design accepted! 🎨 Thank you for sharing this artwork. Original designer: \x60' + credit + '\x60. ' +
+                  'A separate [implementation quest #' + target.number + '](' + web + '/issues/' + target.number + ') ' +
+                  'is linked to Development #13. Use \x60Closes #' + target.number + '\x60 in the PR. The original design stays here as the source of truth, and the implementation must preserve credit. ' +
+                  'The proposal is not itself a claimable implementation quest.');
+              }
+              if (cmd === '/approve') {
+                if (!await isMaintainer()) return reply('Only a repository maintainer may approve a proposal.');
+                if (decorationTitle(i) && hasSubmittedSVG(formFields(i.body))) {
+                  return reply('This decoration proposal includes submitted SVG art. Use /approve-design to accept the artwork and create a separate linked development implementation quest.');
+                }
                 if (!labels(i).includes('guild-proposal'))
                   return reply('This is not a pending Guild proposal. Only issues with `guild-proposal` can be approved.');
                 if (kinds.length !== 1)
@@ -193,7 +363,7 @@ jobs:
             } catch (err) {
               // Report without exposing HTTP response bodies, credentials or contributor input.
               console.error('Guild Keeper could not complete the command: ' + (err?.message || 'unknown failure'));
-              try { await reply('I could not finish this command. Please check the current issue state or ask a maintainer before trying again.'); }
+              try { if (!opened) await reply('I could not finish this command. Please check the current issue state or ask a maintainer before trying again.'); }
               catch (_) { console.error('Unable to post failure notice.'); }
               throw new Error('Guild command failed; inspect the preceding API status.');
             }
@@ -203,7 +373,7 @@ jobs:
           const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
           const token = process.env.GUILD_TOKEN;
           async function request(method,path,data,allow=[]) {
-            if (!token || !path.startsWith('/repos/Shichen-Ding/lexicat/')) throw new Error('Unsafe API request blocked.');
+            if (!token || (!path.startsWith('/repos/Shichen-Ding/lexicat/') && !(method==='GET' && /^\/users\/[A-Za-z0-9-]{1,39}$/.test(path)))) throw new Error('Unsafe API request blocked.');
             const r = await fetch('https://api.github.com'+path, {
               method, redirect:'error',
               headers:{
@@ -224,5 +394,5 @@ jobs:
             }
             return {status:r.status,data:out};
           }
-          handle(event,request).catch(() => { process.exitCode=1; });
+          handle(event,request,process.env.GUILD_APP_SLUG).catch(() => { process.exitCode=1; });
           NODE

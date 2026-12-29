@@ -7,7 +7,7 @@ labels:
 body:
 - type: markdown
   attributes:
-    value: Welcome to the Lexicat Guild! 🐈 Read [the Design & Illustration contribution call](https://github.com/Shichen-Ding/lexicat/issues/10) first. This is a public proposal, not an assigned quest; please leave out personal data, credentials and API keys. If a quest already exists for your idea, comment there instead. Once a maintainer approves your proposal it can appear on the Guild Quest Board.
+    value: Welcome to the Lexicat Guild! 🐈 Read [the Design & Illustration contribution call](https://github.com/Shichen-Ding/lexicat/issues/10) first. This is a public proposal, not an assigned quest; please leave out personal data, credentials and API keys. If a quest already exists for your idea, comment there instead. Guild Keeper will acknowledge your proposal as under review. If a maintainer accepts your completed SVG, it will create a separate Development implementation quest with a link to this design and the designer's GitHub credit. Concept-only proposals can become a design quest instead.
 - type: input
   id: object_name
   attributes:
