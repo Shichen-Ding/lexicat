@@ -1,0 +1,44 @@
+name: 💡 Suggest a new feature
+description: Have an idea for Lexicat? Suggest it for maintainer review, no development
+  plan required.
+title: '[Feature request] '
+labels:
+- development
+- guild-proposal
+body:
+- type: markdown
+  attributes:
+    value: Welcome to the Inventor’s Lab! 🐈 You do not need to be a developer to suggest
+      a feature. This is a proposal awaiting review, not an approved quest. Please
+      check existing issues first and avoid sharing personal data, API keys or credentials.
+- type: input
+  id: idea
+  attributes:
+    label: Feature idea
+    description: What would you like Lexicat to do?
+  validations:
+    required: true
+- type: textarea
+  id: motivation
+  attributes:
+    label: Why would this be useful?
+    description: What is missing today? Describe the learning experience or problem
+      it would improve.
+  validations:
+    required: true
+- type: textarea
+  id: behavior
+  attributes:
+    label: What might it look like?
+    description: Describe how the feature might work, or share examples, sketches
+      or mockups. No technical plan needed.
+  validations:
+    required: false
+- type: textarea
+  id: notes
+  attributes:
+    label: Anything else?
+    description: 'Optional: platform, accessibility, limitations, relevant issues
+      or alternatives.'
+  validations:
+    required: false
