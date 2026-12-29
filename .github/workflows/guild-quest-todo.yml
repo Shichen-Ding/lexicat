@@ -1,0 +1,118 @@
+name: Lexicat Guild Quest Todo
+'on':
+  issues:
+    types: [opened, labeled, reopened, unlabeled]
+  workflow_dispatch:
+
+# Only native issue-status updates; no App token, repository checkout or code.
+permissions:
+  issues: write
+
+jobs:
+  todo:
+    if: >-
+      github.repository == 'Shichen-Ding/lexicat' &&
+      (github.event_name == 'workflow_dispatch' ||
+       contains(github.event.issue.labels.*.name, 'guild-quest'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: lexicat-guild-global-queue
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Normalize eligible quest status
+        env:
+          TODO_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const normalize = async function normalize(event,ctx,request) {
+           const full='Shichen-Ding/lexicat',base='/repos/'+full;
+           const categories=['development','design & illustration','language & documentation','testing & quality assurance'];
+           const validId=n=>Number.isSafeInteger(n)&&n>0;
+           const labelNames=i=>Array.isArray(i.labels)?i.labels.map(x=>typeof x==='string'?x:x.name):[];
+           const status=i=>typeof i.status==='string'?i.status:i.status?.name;
+           const eligible=i=>i?.state==='open'&&!i.pull_request&&Array.isArray(i.assignees)&&i.assignees.length===0&&
+             labelNames(i).includes('guild-quest')&&!labelNames(i).includes('guild-proposal')&&!labelNames(i).includes('guild-design-accepted')&&
+             categories.filter(x=>labelNames(i).includes(x)).length===1;
+           // Null is an explicit "no status" response for legacy issues. If the API omits
+           // status entirely or returns an unknown shape, do not guess.
+           const shouldTodo=i=>eligible(i)&&(status(i)==='Backlog'||(Object.hasOwn(i,'status')&&i.status===null));
+           const get=async p=>(await request('GET',p)).data;
+           if(event.repository?.full_name?.toLowerCase()!==full.toLowerCase())throw Error('Unverified repository.');
+           let numbers=[];
+           if(ctx.eventName==='workflow_dispatch'){
+             const repo=await get(base);
+             const actor=event.sender;
+             if(repo?.full_name?.toLowerCase()!==full.toLowerCase()||ctx.ref!=='refs/heads/'+repo.default_branch||
+                actor?.type!=='User'||!validId(actor.id)||actor.login?.toLowerCase()!==ctx.actor?.toLowerCase()||
+                !/^[A-Za-z0-9-]{1,39}$/.test(actor.login))throw Error('Unverified manual run identity or default branch.');
+             let authorized=actor.id===repo.owner?.id&&actor.login.toLowerCase()===repo.owner?.login?.toLowerCase();
+             if(!authorized){
+               const r=await request('GET',base+'/collaborators/'+encodeURIComponent(actor.login)+'/permission',undefined,[403,404]);
+               authorized=r.status===200&&r.data?.user?.id===actor.id&&r.data?.user?.login?.toLowerCase()===actor.login.toLowerCase()&&
+                 (r.data?.permission==='admin'||['admin','maintain'].includes(r.data?.role_name));
+             }
+             if(!authorized)throw Error('Manual reconciliation requires a verified repository maintainer.');
+             for(let page=1;page<=1000;page++){
+               const list=await get(base+'/issues?state=open&assignee=none&labels=guild-quest&per_page=100&page='+page);
+               if(!Array.isArray(list))throw Error('Issue list unavailable.');
+               for(const i of list)if(validId(i.number)&&shouldTodo(i))numbers.push(i.number);
+               if(list.length<100)break;
+               if(page===1000)throw Error('Issue pagination limit exceeded.');
+             }
+           }else if(ctx.eventName==='issues'&&['opened','labeled','reopened','unlabeled'].includes(event.action)&&validId(event.issue?.number)){
+             numbers=[event.issue.number];
+           }else return [];
+           const results=[];
+           for(const n of new Set(numbers)){
+             const path=base+'/issues/'+n;
+             try{
+               const first=await get(path);
+               if(first.number!==n||!shouldTodo(first)){results.push({ok:true,text:'#'+n+': unchanged (not an unassigned approved Backlog quest).'});continue;}
+               const fresh=await get(path);
+               if(fresh.number!==n||!shouldTodo(fresh)){results.push({ok:true,text:'#'+n+': unchanged (issue state changed).'});continue;}
+               const change=await request('PATCH',path,{status:'Todo'});
+               if(change.status!==200)throw Error('Status write not acknowledged.');
+               const checked=await get(path);
+               if(checked.number!==n||!eligible(checked)||status(checked)!=='Todo')
+                 results.push({ok:false,text:'#'+n+': status or assignment changed; Todo could not be verified. Please check manually.'});
+               else results.push({ok:true,text:'#'+n+': verified Todo.'});
+             }catch(_){results.push({ok:false,text:'#'+n+': status could not be verified or updated.'});}
+           }
+           return results;
+          };
+          
+          const fs=require('node:fs');
+          const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const base='/repos/Shichen-Ding/lexicat';
+          async function request(method,path,data,allow=[]) {
+            if(!process.env.TODO_TOKEN||!path.startsWith(base))throw Error('Blocked unrelated API request.');
+            const relative=path.slice(base.length);
+            if(method==='GET'&&data===undefined&&(relative===''||/^\/issues(?:\/[1-9]\d*)?(?:\?.*)?$/.test(relative)||
+                /^\/collaborators\/[A-Za-z0-9-]{1,39}\/permission$/.test(relative))) {
+              // Read only repository metadata and issues.
+            } else if(method==='PATCH'&&/^\/issues\/[1-9]\d*$/.test(relative)&&data?.status==='Todo'&&Object.keys(data).length===1) {
+              // The only permitted write is the exact native Todo status.
+            } else throw Error('Blocked unrelated mutation.');
+            const r=await fetch('https://api.github.com'+path,{method,redirect:'error',headers:{
+              Accept:'application/vnd.github+json',Authorization:'Bearer '+process.env.TODO_TOKEN,
+              'X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json','User-Agent':'Lexicat-Guild-Todo'
+            },...(data===undefined?{}:{body:JSON.stringify(data)}),signal:AbortSignal.timeout(20000)});
+            if(!r.ok&&!allow.includes(r.status))throw Error(method+' GitHub API returned '+r.status);
+            let result=null;if(r.status!==204){const raw=await r.text();if(raw)result=JSON.parse(raw);}
+            return {status:r.status,data:result};
+          }
+          async function run(){
+            try {
+              const results=await normalize(event,{eventName:process.env.GITHUB_EVENT_NAME,actor:process.env.GITHUB_ACTOR,ref:process.env.GITHUB_REF},request);
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild quest status\n\n'+(results.length?results.map(r=>'- '+r.text).join('\n'):'No eligible unassigned Backlog quests.')+'\n');
+              if(results.some(r=>!r.ok))process.exitCode=1;
+            } catch(err) {
+              console.error('Guild Todo normalization failed: '+(err?.message||'unknown failure'));
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild quest status\n\nCould not verify reconciliation. Please review the run.\n');
+              process.exitCode=1;
+            }
+          }
+          run();
+          NODE
