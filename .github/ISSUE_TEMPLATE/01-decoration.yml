@@ -49,13 +49,24 @@ body:
     description: For objects with different appearances (such as open and closed), label each state. Paste more SVGs or attach links/previews.
   validations:
     required: false
+- type: dropdown
+  id: description_preference
+  attributes:
+    label: Item description preference
+    description: Choose whether to supply your own description or let the implementer use AI to draft one. AI-drafted copy should be reviewed for tone and accuracy before acceptance.
+    options:
+    - I'll provide my own description below
+    - Let AI draft the description during implementation
+    default: 0
+  validations:
+    required: true
 - type: textarea
   id: description
   attributes:
-    label: Item description
-    description: Write one or two playful lines describing the object, like a description in a game.
+    label: Item description (optional)
+    description: Write one or two playful lines describing the object, like an item in a game. Leave blank if you prefer AI to draft it during implementation.
   validations:
-    required: true
+    required: false
 - type: textarea
   id: interaction
   attributes:
