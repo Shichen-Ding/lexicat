@@ -210,7 +210,17 @@ jobs:
         \      if (target.status!==200 || target.data?.type!=='User' || target.data?.login?.toLowerCase()!==key\
         \ ||\n          !validUserId(target.data?.id)) throw new Error('Contributor\
         \ GitHub ID could not be verified.');\n      qaIdentityCache.set(key,target.data.id);\n\
-        \    }\n    return qaIdentityCache.get(key);\n  };\n  const parseCooldown\
+        \    }\n    return qaIdentityCache.get(key);\n  };\n  // Cooldown exemption\
+        \ belongs to the intended assignee, never merely to the\n  // administrator\
+        \ issuing a command. Verify immutable account ID and current\n  // owner/admin/maintain\
+        \ role; uncertain permission checks do not grant an exemption.\n  const cooldownExempt\
+        \ = async login => {\n    try {\n      const id=await identityFor(login);\n\
+        \      const key=login.toLowerCase();\n      const owner=event.repository.owner;\n\
+        \      if (owner?.login?.toLowerCase()===key && validUserId(owner.id) && owner.id===id)\
+        \ return true;\n      const r=await request('GET',base+'/collaborators/'+encodeURIComponent(login)+'/permission',undefined,[403,404]);\n\
+        \      const u=r.data?.user;\n      return r.status===200 && u?.login?.toLowerCase()===key\
+        \ && u.id===id &&\n        (r.data?.permission==='admin' || ['admin','maintain'].includes(r.data?.role_name));\n\
+        \    } catch (_) {\n      return false;\n    }\n  };\n  const parseCooldown\
         \ = (comment, recentCutoff) => {\n    if (!isOurBot(comment?.user)) return\
         \ null; // Never trust contributor-supplied markers.\n    const lines=typeof\
         \ comment.body==='string'?comment.body.split(/\\r?\\n/).map(x=>x.trim()).filter(x=>x.startsWith(cooldownPrefix)):[];\n\
@@ -532,22 +542,23 @@ jobs:
         \      }\n      if (existingQuest !== null)\n        return reply('One active\
         \ quest at a time: \\x60' + target + '\\x60 is already assigned to ' + questLink(existingQuest)\
         \ + '. Please finish that quest or release it before taking another.');\n\
-        \      let cooldown;\n      try { cooldown=await cooldownExpiry(target); }\n\
-        \      catch (_) { return reply('I cannot verify the contributor’s recent\
-        \ quest-release cooldown. No assignment was made. Please try again later or\
-        \ ask a maintainer.'); }\n      if (cooldown!==null) return reply(cooldownMessage(cooldown));\n\
-        \      // Add, never replace, assignees. GitHub's eligibility rules apply\
-        \ equally to a\n      // maintainer assignment and a self-claim. Never bypass\
-        \ them by changing access.\n      const eligible = await request('GET', issuePath\
-        \ + '/assignees/' + encodeURIComponent(target), undefined, [404]);\n     \
-        \ if (eligible.status !== 204) {\n        if (byMaintainer)\n          return\
-        \ reply('GitHub cannot assign this quest to \\x60' + target + '\\x60 right\
-        \ now. A maintainer assignment cannot bypass GitHub eligibility. Ask that\
-        \ contributor to comment on the issue, then retry once GitHub allows the assignment.');\n\
-        \        return reply('GitHub cannot assign this quest to your account yet.\
-        \ Please ask a maintainer to help.');\n      }\n      const fresh = await\
-        \ get();\n      if (fresh.state !== 'open' || owners(fresh).length ||\n  \
-        \        !labels(fresh).includes('guild-quest') || labels(fresh).includes('guild-proposal')\
+        \      if (!await cooldownExempt(target)) {\n        let cooldown;\n     \
+        \   try { cooldown=await cooldownExpiry(target); }\n        catch (_) { return\
+        \ reply('I cannot verify the contributor’s recent quest-release cooldown.\
+        \ No assignment was made. Please try again later or ask a maintainer.'); }\n\
+        \        if (cooldown!==null) return reply(cooldownMessage(cooldown));\n \
+        \     }\n      // Add, never replace, assignees. GitHub's eligibility rules\
+        \ apply equally to a\n      // maintainer assignment and a self-claim. Never\
+        \ bypass them by changing access.\n      const eligible = await request('GET',\
+        \ issuePath + '/assignees/' + encodeURIComponent(target), undefined, [404]);\n\
+        \      if (eligible.status !== 204) {\n        if (byMaintainer)\n       \
+        \   return reply('GitHub cannot assign this quest to \\x60' + target + '\\\
+        x60 right now. A maintainer assignment cannot bypass GitHub eligibility. Ask\
+        \ that contributor to comment on the issue, then retry once GitHub allows\
+        \ the assignment.');\n        return reply('GitHub cannot assign this quest\
+        \ to your account yet. Please ask a maintainer to help.');\n      }\n    \
+        \  const fresh = await get();\n      if (fresh.state !== 'open' || owners(fresh).length\
+        \ ||\n          !labels(fresh).includes('guild-quest') || labels(fresh).includes('guild-proposal')\
         \ ||\n          department(fresh).length !== 1 || !sameParent(await parent(),\
         \ dept[department(fresh)[0]]))\n        return reply('The quest is no longer\
         \ available. Please refresh the issue or choose another one.');\n      const\
@@ -591,36 +602,39 @@ jobs:
         \ assignment state. A failed\n    // attempt is cancelled; only a verified\
         \ successful release normally starts\n    // cooldown. An unresolved intent\
         \ lets claims fail safely after a crash.\n    let releaseId, intentAt;\n \
-        \   const operation = event.comment.id;\n    try {\n      releaseId=await\
-        \ identityFor(actor);\n      const current=await get();\n      if (current.state!=='open'\
-        \ || !current.assignees?.some(a=>a.id===releaseId && a.login?.toLowerCase()===mine))\n\
-        \        return reply('Your assignment changed before release. No cooldown\
-        \ was started.');\n      await verifyLedger();\n      intentAt=await writeCooldown('pending',releaseId,n,operation);\n\
-        \    } catch (_) {\n      return reply('I could not safely prepare the cooldown\
-        \ record. Your assignment was not changed; please try again later or ask a\
-        \ maintainer.');\n    }\n    let removal, after;\n    try {\n      removal=await\
-        \ request('DELETE',issuePath+'/assignees',{assignees:[actor]},[403,404,422]);\n\
+        \   const exempt = await cooldownExempt(actor);\n    const operation = event.comment.id;\n\
+        \    try {\n      releaseId=await identityFor(actor);\n      const current=await\
+        \ get();\n      if (current.state!=='open' || !current.assignees?.some(a=>a.id===releaseId\
+        \ && a.login?.toLowerCase()===mine))\n        return reply('Your assignment\
+        \ changed before release. No cooldown was started.');\n      if (!exempt)\
+        \ {\n        await verifyLedger();\n        intentAt=await writeCooldown('pending',releaseId,n,operation);\n\
+        \      }\n    } catch (_) {\n      return reply('I could not safely verify\
+        \ release preparation. Your assignment was not changed; please try again later\
+        \ or ask a maintainer.');\n    }\n    let removal, after;\n    try {\n   \
+        \   removal=await request('DELETE',issuePath+'/assignees',{assignees:[actor]},[403,404,422]);\n\
         \      after=await get();\n    } catch (_) {\n      // If the API outcome\
         \ is ambiguous, keep the intent. A later claim can\n      // verify source\
         \ state; never invent a successful release.\n      return reply('I could not\
         \ verify whether your release succeeded. Please check the issue or ask a maintainer\
         \ before taking another quest.');\n    }\n    if (removal.status>=400 || owners(after).includes(mine)\
-        \ || after.assignees?.some(a=>a.id===releaseId)) {\n      try { await writeCooldown('cancelled',releaseId,n,operation);\
-        \ }\n      catch (_) { return reply('The release was not confirmed and I could\
+        \ || after.assignees?.some(a=>a.id===releaseId)) {\n      if (!exempt) {\n\
+        \        try { await writeCooldown('cancelled',releaseId,n,operation); }\n\
+        \        catch (_) { return reply('The release was not confirmed and I could\
         \ not record cancellation. Please ask a maintainer to check the issue.');\
-        \ }\n      return reply('The release was not confirmed by GitHub. No successful-release\
-        \ cooldown was started. Please ask a maintainer.');\n    }\n    if (!Array.isArray(after.assignees)\
-        \ || after.assignees.some(a=>!validUserId(a.id)))\n      return reply('I could\
-        \ not verify the release against GitHub user IDs. Please ask a maintainer\
-        \ before taking another quest.');\n    let releasedAt;\n    try { releasedAt=await\
-        \ writeCooldown('released',releaseId,n,operation); }\n    catch (_) {\n  \
-        \    // Removal was verified, so the durable pending record preserves a\n\
-        \      // conservative window if the confirmation write is unavailable.\n\
-        \      releasedAt=intentAt;\n    }\n    let status='';\n    if (owners(after).length\
-        \ || after.state!=='open') status='Other assignees and issue state were preserved.';\n\
-        \    else { try { status=await resolveStatus('Todo'); } catch (_) { status='I\
-        \ could not verify the issue status update; a maintainer should check it.';\
-        \ } }\n    return reply('Your assignment was released. '+status+' '+cooldownMessage(releasedAt+cooldownMs)+'\
+        \ }\n      }\n      return reply('The release was not confirmed by GitHub.\
+        \ No successful-release cooldown was started. Please ask a maintainer.');\n\
+        \    }\n    if (!Array.isArray(after.assignees) || after.assignees.some(a=>!validUserId(a.id)))\n\
+        \      return reply('I could not verify the release against GitHub user IDs.\
+        \ Please ask a maintainer before taking another quest.');\n    let releasedAt;\n\
+        \    if (!exempt) {\n      try { releasedAt=await writeCooldown('released',releaseId,n,operation);\
+        \ }\n      catch (_) {\n        // Removal was verified, so the durable pending\
+        \ record preserves a\n        // conservative window if the confirmation write\
+        \ is unavailable.\n        releasedAt=intentAt;\n      }\n    }\n    let status='';\n\
+        \    if (owners(after).length || after.state!=='open') status='Other assignees\
+        \ and issue state were preserved.';\n    else { try { status=await resolveStatus('Todo');\
+        \ } catch (_) { status='I could not verify the issue status update; a maintainer\
+        \ should check it.'; } }\n    return reply('Your assignment was released.\
+        \ '+status+' '+(exempt?'No cooldown applies to this release.':cooldownMessage(releasedAt+cooldownMs))+'\
         \ Thank you for keeping the Guild informed!');\n  } catch (err) {\n    //\
         \ Report without exposing HTTP response bodies, credentials or contributor\
         \ input.\n    console.error('Guild Keeper could not complete the command:\
