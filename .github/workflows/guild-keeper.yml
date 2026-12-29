@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     concurrency:
-      group: lexicat-guild-issue-${{ github.event.issue.number || inputs.quest }}
+      group: lexicat-guild-global-queue
       queue: max
       cancel-in-progress: false
     steps:
@@ -168,7 +168,38 @@ jobs:
         \ + '/parent', undefined, [404]);\n    return r.status === 404 ? null : r.data;\n\
         \  };\n  const sameParent = (p, number) => p && p.number === number &&\n \
         \   p.repository_url?.toLowerCase() === ('https://api.github.com' + base).toLowerCase();\n\
-        \  const department = i => Object.keys(dept).filter(key => labels(i).includes(key));\n\
+        \  // A fresh, paginated REST list (not search-index results) enforces the\
+        \ one-active-quest rule.\n  // Verify actual issue state, label, case-insensitive\
+        \ assignee and the approved parent relation.\n  const otherActiveQuest = async\
+        \ login => {\n    const all = await paginate(base + '/issues',\n      'state=open&assignee='\
+        \ + encodeURIComponent(login) + '&labels=guild-quest');\n    const candidates\
+        \ = all.filter(x=>x?.number !== n);\n    for (const item of candidates) {\n\
+        \      if (!item || !Number.isSafeInteger(item.number) || !['open','closed'].includes(item.state)\
+        \ ||\n          !Array.isArray(item.labels) || !Array.isArray(item.assignees))\n\
+        \        throw new Error('Unverified repository-wide assignment lookup.');\n\
+        \      if (item.state !== 'open' || item.pull_request ||\n          !labels(item).includes('guild-quest')\
+        \ || labels(item).includes('guild-proposal') ||\n          !owners(item).includes(login.toLowerCase()))\
+        \ continue;\n      const kinds = department(item);\n      if (kinds.length\
+        \ !== 1) continue;\n      const p = await request('GET', base + '/issues/'\
+        \ + item.number + '/parent', undefined, [404]);\n      if (p.status !== 200\
+        \ && p.status !== 404) throw new Error('Unverified quest parent lookup.');\n\
+        \      if (p.status === 200 && (!Number.isSafeInteger(p.data?.number) || typeof\
+        \ p.data?.repository_url !== 'string')) throw new Error('Missing quest parent\
+        \ data.');\n      if (p.status === 200 && sameParent(p.data, dept[kinds[0]]))\
+        \ return item.number;\n    }\n    return null;\n  };\n  const questLink =\
+        \ number => '[quest #' + number + '](' + web + '/issues/' + number + ')';\n\
+        \  // If a concurrent manual GitHub assignment or unverifiable post-check\
+        \ breaks the rule,\n  // remove only the just-created assignment, not anyone's\
+        \ pre-existing work.\n  const rollbackNewAssignment = async (login, reason)\
+        \ => {\n    try {\n      const current = await get();\n      if (owners(current).includes(login.toLowerCase()))\n\
+        \        await request('DELETE', issuePath + '/assignees', {assignees:[login]});\n\
+        \      if (owners(await get()).includes(login.toLowerCase()))\n        return\
+        \ reply(reason + ' I could not verify rollback of the new assignment. Please\
+        \ ask a maintainer to review this issue immediately.');\n      return reply(reason\
+        \ + ' The new assignment was released; existing assignments were preserved.');\n\
+        \    } catch (_) {\n      return reply(reason + ' I could not verify rollback\
+        \ of the new assignment. Please ask a maintainer to review this issue immediately.');\n\
+        \    }\n  };\n  const department = i => Object.keys(dept).filter(key => labels(i).includes(key));\n\
         \  const nativeStatus = i => typeof i.status === 'string' ? i.status : i.status?.name;\n\
         \  const resolveStatus = async (wanted) => {\n    if ((await get()).state\
         \ !== 'open') return 'The issue closed before its status could be updated.';\n\
@@ -207,22 +238,23 @@ jobs:
         \ discuss details here in the meantime. [Guild Hall](' + hall + ')');\n  \
         \  }\n    if (cmd === '/help') return reply(\n      '**Commands** — post a\
         \ command alone as a new issue comment.\\n\\n' +\n      '- `/claim` — claim\
-        \ an available, approved quest and start working.\\n' +\n      '- `/unclaim`\
-        \ — release your own assigned quest.\\n' +\n      '- `/quests` — discover\
-        \ available quests and your assignments.\\n' +\n      '- `/feedback` — suggest\
-        \ improvements to the Guild Keeper.\\n' +\n      '- `/help` — see this list.\\\
-        n' +\n      '- `/review` — acknowledge an existing pending Guild proposal\
-        \ (only once).\\n\\n' +\n      '[Visit the Guild Hall](' + hall + ')');\n\
-        \    if (cmd === '/quests') return reply(\n      '- [Available quests](' +\
-        \ available + ')\\n- [All open quests](' + board + ')\\n- [Your assigned quests]('\
-        \ + personal(actor) + ')\\n- [Guild Hall](' + hall + ')');\n    if (cmd ===\
-        \ '/feedback') return reply('I would love to hear your ideas! Please post\
-        \ feedback in [the Guild Keeper feedback discussion](' + feedback + ').');\n\
-        \n    if (i.state !== 'open' || Object.values(dept).includes(n))\n      return\
-        \ reply('That command only applies to open quest or proposal issues, not closed\
-        \ issues or department noticeboards. [Quest board](' + board + ')');\n   \
-        \ const kinds = department(i);\n    if (cmd === '/approve-design') {\n   \
-        \   if (!await isMaintainer()) return reply('Only a repository maintainer\
+        \ an available, approved quest and start working. One active quest at a time\
+        \ per contributor. Finish it or release it before claiming another.\\n' +\n\
+        \      '- `/unclaim` — release your own assigned quest.\\n' +\n      '- `/quests`\
+        \ — discover available quests and your assignments.\\n' +\n      '- `/feedback`\
+        \ — suggest improvements to the Guild Keeper.\\n' +\n      '- `/help` — see\
+        \ this list.\\n' +\n      '- `/review` — acknowledge an existing pending Guild\
+        \ proposal (only once).\\n\\n' +\n      '[Visit the Guild Hall](' + hall +\
+        \ ')');\n    if (cmd === '/quests') return reply(\n      '- [Available quests]('\
+        \ + available + ')\\n- [All open quests](' + board + ')\\n- [Your assigned\
+        \ quests](' + personal(actor) + ')\\n- [Guild Hall](' + hall + ')');\n   \
+        \ if (cmd === '/feedback') return reply('I would love to hear your ideas!\
+        \ Please post feedback in [the Guild Keeper feedback discussion](' + feedback\
+        \ + ').');\n\n    if (i.state !== 'open' || Object.values(dept).includes(n))\n\
+        \      return reply('That command only applies to open quest or proposal issues,\
+        \ not closed issues or department noticeboards. [Quest board](' + board +\
+        \ ')');\n    const kinds = department(i);\n    if (cmd === '/approve-design')\
+        \ {\n      if (!await isMaintainer()) return reply('Only a repository maintainer\
         \ may accept a decoration design.');\n      if (!botLogin) throw new Error('Bot\
         \ identity unavailable for implementation deduplication.');\n      if (!decorationTitle(i)\
         \ || kinds.length !== 1 || kinds[0] !== 'design & illustration' ||\n     \
@@ -377,18 +409,28 @@ jobs:
         \ or [choose another quest](' + available + ').');\n      if (n === 18 &&\
         \ targetLower !== 'brianundi735-cloud')\n        return reply('This quest\
         \ is reserved for an existing volunteer. Please preserve that reservation\
-        \ and [find another quest](' + available + ').');\n      // Add, never replace,\
-        \ assignees. GitHub's eligibility rules apply equally to a\n      // maintainer\
-        \ assignment and a self-claim. Never bypass them by changing access.\n   \
-        \   const eligible = await request('GET', issuePath + '/assignees/' + encodeURIComponent(target),\
-        \ undefined, [404]);\n      if (eligible.status !== 204) {\n        if (byMaintainer)\n\
-        \          return reply('GitHub cannot assign this quest to \\x60' + target\
-        \ + '\\x60 right now. A maintainer assignment cannot bypass GitHub eligibility.\
-        \ Ask that contributor to comment on the issue, then retry once GitHub allows\
-        \ the assignment.');\n        return reply('GitHub cannot assign this quest\
-        \ to your account yet. Please ask a maintainer to help.');\n      }\n    \
-        \  const fresh = await get();\n      if (fresh.state !== 'open' || owners(fresh).length\
-        \ ||\n          !labels(fresh).includes('guild-quest') || labels(fresh).includes('guild-proposal')\
+        \ and [find another quest](' + available + ').');\n      // Before changing\
+        \ anything, verify the contributor has no other open approved quest.\n   \
+        \   // API failures abort safely; no assignment is created when the check\
+        \ is inconclusive.\n      let existingQuest;\n      try {\n        existingQuest\
+        \ = await otherActiveQuest(target);\n      } catch (_) {\n        return reply('I\
+        \ could not verify the contributor’s other active quests. No assignment was\
+        \ made. Please try again later or ask a maintainer.');\n      }\n      if\
+        \ (existingQuest !== null)\n        return reply('One active quest at a time:\
+        \ \\x60' + target + '\\x60 is already assigned to ' + questLink(existingQuest)\
+        \ + '. Please finish that quest or release it before taking another.');\n\
+        \      // Add, never replace, assignees. GitHub's eligibility rules apply\
+        \ equally to a\n      // maintainer assignment and a self-claim. Never bypass\
+        \ them by changing access.\n      const eligible = await request('GET', issuePath\
+        \ + '/assignees/' + encodeURIComponent(target), undefined, [404]);\n     \
+        \ if (eligible.status !== 204) {\n        if (byMaintainer)\n          return\
+        \ reply('GitHub cannot assign this quest to \\x60' + target + '\\x60 right\
+        \ now. A maintainer assignment cannot bypass GitHub eligibility. Ask that\
+        \ contributor to comment on the issue, then retry once GitHub allows the assignment.');\n\
+        \        return reply('GitHub cannot assign this quest to your account yet.\
+        \ Please ask a maintainer to help.');\n      }\n      const fresh = await\
+        \ get();\n      if (fresh.state !== 'open' || owners(fresh).length ||\n  \
+        \        !labels(fresh).includes('guild-quest') || labels(fresh).includes('guild-proposal')\
         \ ||\n          department(fresh).length !== 1 || !sameParent(await parent(),\
         \ dept[department(fresh)[0]]))\n        return reply('The quest is no longer\
         \ available. Please refresh the issue or choose another one.');\n      const\
@@ -399,12 +441,25 @@ jobs:
         \ was verified. Please check GitHub eligibility and the current issue before\
         \ retrying.');\n        return reply('GitHub did not confirm the assignment.\
         \ Please ask a maintainer before starting.');\n      }\n      if (change.status\
-        \ >= 400 || after.state !== 'open' || owners(after).some(x => x !== targetLower))\
-        \ {\n        await request('DELETE', issuePath + '/assignees', {assignees:[target]});\n\
-        \        return reply('The quest changed while I was assigning it. I released\
-        \ the new assignment without removing anyone else; please ask a maintainer\
-        \ to check.');\n      }\n      const status = await resolveStatus('In progress');\n\
-        \      const verifiedLogin = after.assignees.find(x=>x.login.toLowerCase()===targetLower).login;\n\
+        \ >= 400)\n        return reply('GitHub did not confirm my assignment write,\
+        \ but the contributor is now assigned. A separate change may have occurred;\
+        \ please review it manually. I did not remove any assignment.');\n      if\
+        \ (after.state !== 'open' || owners(after).some(x => x !== targetLower) ||\n\
+        \          !labels(after).includes('guild-quest') || labels(after).includes('guild-proposal')\
+        \ ||\n          department(after).length !== 1)\n        return rollbackNewAssignment(target,\
+        \ 'The quest changed while I was assigning it.');\n      // A fresh post-write\
+        \ repository-wide check catches races with direct GitHub UI assignment.\n\
+        \      // All bot operations are globally queued, so bot claim/dispatch events\
+        \ cannot race.\n      let afterConflict;\n      try {\n        afterConflict\
+        \ = await otherActiveQuest(target);\n        if (!sameParent(await parent(),\
+        \ dept[department(after)[0]]))\n          return rollbackNewAssignment(target,\
+        \ 'The quest’s approved parent changed while I was assigning it.');\n    \
+        \  } catch (_) {\n        return rollbackNewAssignment(target, 'I could not\
+        \ verify the one-active-quest rule after assignment.');\n      }\n      if\
+        \ (afterConflict !== null)\n        return rollbackNewAssignment(target, 'One\
+        \ active quest at a time: the contributor was also assigned to ' + questLink(afterConflict)\
+        \ + ' while I was assigning this quest.');\n      const status = await resolveStatus('In\
+        \ progress');\n      const verifiedLogin = after.assignees.find(x=>x.login.toLowerCase()===targetLower).login;\n\
         \      return reply((byMaintainer ? 'Quest assigned to @' : 'Quest claimed\
         \ by @') + verifiedLogin + '! ' + status + ' Please link your PR to this quest\
         \ when you are ready. Good luck!', true);\n    }\n\n    if (!owners(i).includes(mine))\
