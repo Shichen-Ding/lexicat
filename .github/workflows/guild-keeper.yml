@@ -193,14 +193,76 @@ jobs:
         \  // QA quests are created by the trusted App, not by contributor-controlled\
         \ input.\n  // Validate the stable source/author markers against the current\
         \ PR, and compare\n  // the assignee's immutable GitHub user ID (not just\
-        \ a mutable username).\n  const qaIdentityCache = new Map();\n  const qaEligibility\
-        \ = async (quest, login) => {\n    const lines = typeof quest.body==='string'\
-        \ ? quest.body.split(/\\r?\\n/).map(line=>line.trim()) : [];\n    const sources\
-        \ = lines.filter(line=>line.startsWith('<!-- guild-qa-pr:'));\n    const authors\
-        \ = lines.filter(line=>line.startsWith('<!-- guild-qa-author:'));\n    const\
-        \ marked = labels(quest).includes('guild-qa-review') ||\n      (isOurBot(quest.user)\
-        \ && (sources.length || authors.length || /^Quest: QA review PR #/.test(quest.title||'')));\n\
-        \    if (!marked) return null;\n    if (!isOurBot(quest.user) || !labels(quest).includes('guild-qa-review')\
+        \ a mutable username).\n  const qaIdentityCache = new Map();\n  const cooldownMs\
+        \ = 15*60*1000;\n  const ledgerNumber = 30;\n  const ledgerId = 7347304996;\n\
+        \  const ledgerPath = base + '/issues/' + ledgerNumber;\n  const cooldownPrefix\
+        \ = '<!-- guild-cooldown:v1:';\n  const validUserId = id => Number.isSafeInteger(id)\
+        \ && id>0;\n  // Ledger identity is fixed to the owner's dedicated non-quest\
+        \ issue. Closed\n  // state is intentional and does not affect records or\
+        \ queries.\n  const verifyLedger = async () => {\n    if (!botLogin) throw\
+        \ new Error('Cooldown ledger App identity unavailable.');\n    const ledger=(await\
+        \ request('GET',ledgerPath)).data;\n    if (ledger?.number!==ledgerNumber\
+        \ || ledger.id!==ledgerId || ledger.pull_request ||\n        ledger.repository_url?.toLowerCase()!==('https://api.github.com'+base).toLowerCase()\
+        \ ||\n        labels(ledger).includes('guild-quest') || labels(ledger).includes('guild-proposal'))\n\
+        \      throw new Error('Cooldown ledger identity could not be verified.');\n\
+        \  };\n  const identityFor = async login => {\n    const key=login.toLowerCase();\n\
+        \    if (!qaIdentityCache.has(key)) {\n      const target=await request('GET','/users/'+encodeURIComponent(login),undefined,[404]);\n\
+        \      if (target.status!==200 || target.data?.type!=='User' || target.data?.login?.toLowerCase()!==key\
+        \ ||\n          !validUserId(target.data?.id)) throw new Error('Contributor\
+        \ GitHub ID could not be verified.');\n      qaIdentityCache.set(key,target.data.id);\n\
+        \    }\n    return qaIdentityCache.get(key);\n  };\n  const parseCooldown\
+        \ = (comment, recentCutoff) => {\n    if (!isOurBot(comment?.user)) return\
+        \ null; // Never trust contributor-supplied markers.\n    const lines=typeof\
+        \ comment.body==='string'?comment.body.split(/\\r?\\n/).map(x=>x.trim()).filter(x=>x.startsWith(cooldownPrefix)):[];\n\
+        \    if (!lines.length) return null;\n    const at=Date.parse(comment.created_at);\n\
+        \    if (!Number.isFinite(at)) throw new Error('Invalid cooldown record timestamp.');\n\
+        \    if (at<recentCutoff) return null; // Old records are outside the cooldown\
+        \ window.\n    const m=lines.length===1&&lines[0].match(/^<!-- guild-cooldown:v1:(pending|released|cancelled):([1-9]\\\
+        d*):([1-9]\\d*):([1-9]\\d*) -->$/);\n    if (!m || comment.updated_at!==comment.created_at\
+        \ || at>Date.now()+60000 ||\n        ![m[2],m[3],m[4]].every(v=>validUserId(Number(v))))\n\
+        \      throw new Error('A recent bot cooldown record is incomplete or edited.');\n\
+        \    return {kind:m[1],id:Number(m[2]),quest:Number(m[3]),op:Number(m[4]),at};\n\
+        \  };\n  const writeCooldown = async (kind,id,quest,op) => {\n    const marker=cooldownPrefix+kind+':'+id+':'+quest+':'+op+'\
+        \ -->';\n    const r=await request('POST',ledgerPath+'/comments',{body:'Guild\
+        \ Keeper cooldown record: '+kind+'.\\n\\n'+marker});\n    const parsed=parseCooldown(r.data,Date.now()-cooldownMs-5*60*1000);\n\
+        \    if (r.status!==201 || !parsed || parsed.kind!==kind || parsed.id!==id\
+        \ || parsed.quest!==quest || parsed.op!==op)\n      throw new Error('Cooldown\
+        \ record write was not verified.');\n    return parsed.at;\n  };\n  const\
+        \ cooldownExpiry = async login => {\n    const id=await identityFor(login);\n\
+        \    await verifyLedger();\n    // Issue comments support a since filter,\
+        \ so only recent records are queried.\n    const now=Date.now(), cutoff=now-cooldownMs-5*60*1000;\n\
+        \    const comments=await paginate(ledgerPath+'/comments','since='+encodeURIComponent(new\
+        \ Date(cutoff).toISOString()));\n    const operations=new Map();\n    for\
+        \ (const comment of comments) {\n      const record=parseCooldown(comment,cutoff);\n\
+        \      if (!record || record.id!==id) continue;\n      const key=record.quest+':'+record.op;\n\
+        \      const op=operations.get(key)||{quest:record.quest,op:record.op};\n\
+        \      // Earliest genuine marker for each operation wins, so replay cannot\
+        \ reset a cooldown.\n      op[record.kind]=Math.min(op[record.kind]??Infinity,record.at);\n\
+        \      operations.set(key,op);\n    }\n    let expiry=0;\n    for (const op\
+        \ of operations.values()) {\n      if (op.released!==undefined) {\n      \
+        \  expiry=Math.max(expiry,op.released+cooldownMs);\n        continue;\n  \
+        \    }\n      if (op.cancelled!==undefined || op.pending===undefined || now>=op.pending+cooldownMs)\
+        \ continue;\n      // Crash recovery: an unresolved pre-release record exists.\
+        \ Verify actual\n      // source assignees. If still assigned, no successful\
+        \ release is inferred.\n      // If no longer assigned, conservatively protect\
+        \ the remainder of the window.\n      const source=(await request('GET',base+'/issues/'+op.quest)).data;\n\
+        \      if (source?.number!==op.quest || source.pull_request || source.repository_url?.toLowerCase()!==('https://api.github.com'+base).toLowerCase()\
+        \ || !Array.isArray(source.assignees) ||\n          source.assignees.some(a=>!validUserId(a.id)))\n\
+        \        throw new Error('Unresolved release outcome could not be checked.');\n\
+        \      if (!source.assignees.some(a=>a.id===id))\n        expiry=Math.max(expiry,op.pending+cooldownMs);\n\
+        \    }\n    return expiry>now?expiry:null;\n  };\n  const cooldownMessage\
+        \ = expires => {\n    const minutes=Math.max(1,Math.ceil((expires-Date.now())/60000));\n\
+        \    return 'A 15-minute cooldown follows a successful quest release. Please\
+        \ wait about '+minutes+' minute'+(minutes===1?'':'s')+\n      ' (until '+new\
+        \ Date(expires).toISOString().replace('T',' ').slice(0,19)+' UTC) before taking\
+        \ another quest.';\n  };\n  const qaEligibility = async (quest, login) =>\
+        \ {\n    const lines = typeof quest.body==='string' ? quest.body.split(/\\\
+        r?\\n/).map(line=>line.trim()) : [];\n    const sources = lines.filter(line=>line.startsWith('<!--\
+        \ guild-qa-pr:'));\n    const authors = lines.filter(line=>line.startsWith('<!--\
+        \ guild-qa-author:'));\n    const marked = labels(quest).includes('guild-qa-review')\
+        \ ||\n      (isOurBot(quest.user) && (sources.length || authors.length ||\
+        \ /^Quest: QA review PR #/.test(quest.title||'')));\n    if (!marked) return\
+        \ null;\n    if (!isOurBot(quest.user) || !labels(quest).includes('guild-qa-review')\
         \ ||\n        department(quest).length!==1 || department(quest)[0]!=='testing\
         \ & quality assurance' ||\n        sources.length!==1 || authors.length!==1)\
         \ {\n      return 'I cannot verify the trusted QA quest markers and labels.\
@@ -285,71 +347,73 @@ jobs:
         \  }\n    if (cmd === '/help') return reply(\n      '**Commands** — post a\
         \ command alone as a new issue comment.\\n\\n' +\n      '- `/claim` — claim\
         \ an available, approved quest and start working. One active quest at a time\
-        \ per contributor. Finish it or release it before claiming another.\\n' +\n\
-        \      '- `/unclaim` — release your own assigned quest.\\n' +\n      'QA quests\
-        \ require an independent tester and a ready, open PR with the QA label; PR\
-        \ authors cannot test their own PR as assigned QA.\\n' +\n      '- `/quests`\
-        \ — discover available quests and your assignments.\\n' +\n      '- `/feedback`\
-        \ — suggest improvements to the Guild Keeper.\\n' +\n      '- `/help` — see\
-        \ this list.\\n' +\n      '- `/review` — acknowledge an existing pending Guild\
-        \ proposal (only once).\\n\\n' +\n      '[Visit the Guild Hall](' + hall +\
-        \ ')');\n    if (cmd === '/quests') return reply(\n      '- [Available quests]('\
-        \ + available + ')\\n- [All open quests](' + board + ')\\n- [Your assigned\
-        \ quests](' + personal(actor) + ')\\n- [Guild Hall](' + hall + ')');\n   \
-        \ if (cmd === '/feedback') return reply('I would love to hear your ideas!\
-        \ Please post feedback in [the Guild Keeper feedback discussion](' + feedback\
-        \ + ').');\n\n    if (i.state !== 'open' || Object.values(dept).includes(n))\n\
-        \      return reply('That command only applies to open quest or proposal issues,\
-        \ not closed issues or department noticeboards. [Quest board](' + board +\
-        \ ')');\n    const kinds = department(i);\n    if (cmd === '/approve-design')\
-        \ {\n      if (!await isMaintainer()) return reply('Only a repository maintainer\
-        \ may accept a decoration design.');\n      if (!botLogin) throw new Error('Bot\
-        \ identity unavailable for implementation deduplication.');\n      if (!decorationTitle(i)\
-        \ || kinds.length !== 1 || kinds[0] !== 'design & illustration' ||\n     \
-        \     (!labels(i).includes(pending) && !labels(i).includes(accepted)) ||\n\
-        \          labels(i).includes('guild-quest') || labels(i).includes(impl))\
-        \ {\n        return reply('Please use this command only on a pending or accepted\
-        \ [Decoration] design submission with exactly the Design & Illustration department\
-        \ label. Existing quests and implementation issues are not eligible.');\n\
-        \      }\n      const fields = formFields(i.body);\n      const object = fields.get('object\
-        \ name');\n      const designer = fields.get('designer github username');\n\
-        \      if (!filled(object) || object.length > 100 || /[\\r\\n\\x00-\\x1f]/.test(object)\
-        \ || !filled(designer) || !hasValidLogin(designer)) {\n        return reply('Please\
-        \ correct the Object name and Designer GitHub username fields before accepting\
-        \ the design. A single, valid GitHub username is required for credit.');\n\
-        \      }\n      if (!validSVG(fields.get('svg — default state'))) {\n    \
-        \    return reply('A complete default-state SVG in its original form field\
-        \ is required before accepting the design. A maintainer can separately approve\
-        \ a concept-only proposal.');\n      }\n      const lookup = await request('GET',\
-        \ '/users/' + encodeURIComponent(designer), undefined, [404]);\n      if (lookup.status\
-        \ !== 200 || lookup.data?.type !== 'User' || lookup.data?.login?.toLowerCase()\
-        \ !== designer.toLowerCase()) {\n        return reply('The Designer GitHub\
-        \ username does not identify a verified user account. Please correct it before\
-        \ accepting the design.');\n      }\n      const credit = lookup.data.login;\n\
-        \      const sourceMarker = '<!-- guild-design-source:' + n + ' -->';\n  \
-        \    const acknowledgmentMarker = '<!-- guild-design-accepted:' + n + ' -->';\n\
-        \      const sourceUrl = web + '/issues/' + n;\n      const all = await paginate(base\
-        \ + '/issues', 'state=all&labels=' + encodeURIComponent(impl));\n      let\
-        \ matches = all.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));\n\
-        \      // If the API ever drops or a maintainer removes the implementation\
-        \ label, still\n      // find the original marker before creating anything.\
-        \ Do not create a duplicate.\n      if (!matches.length) {\n        const\
-        \ everyIssue = await paginate(base + '/issues', 'state=all');\n        matches\
-        \ = everyIssue.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));\n\
-        \      }\n      if (matches.length > 1 || (matches.length === 1 && !isOurBot(matches[0].user)))\
-        \ {\n        return reply('I found conflicting implementation records for\
-        \ this source. A maintainer needs to resolve them; I did not create another\
-        \ quest.');\n      }\n      let target = matches[0];\n      if (!target) {\n\
-        \        if (labels(i).includes(accepted)) return reply('The design is already\
-        \ marked accepted but its implementation record is missing. Please restore\
-        \ the link manually; I did not create another quest.');\n        const hub\
-        \ = (await request('GET', base + '/issues/13')).data;\n        if (hub.state\
-        \ !== 'open' || hub.pull_request) return reply('Development department #13\
-        \ is unavailable. Design approval remains pending.');\n        const title\
-        \ = 'Quest: Implement ' + cleanName(object) + ' decoration (#' + n + ', '\
-        \ + credit + ')';\n        const body = [\n          sourceMarker,\n     \
-        \     '',\n          '## Quest objective',\n          'Implement **' + safeMarkdown(object)\
-        \ + '**, the accepted decoration from [design submission #' + n + '](' + sourceUrl\
+        \ per contributor. Finish a quest, or release it and wait 15 minutes, before\
+        \ claiming another.\\n' +\n      '- `/unclaim` — release your own assigned\
+        \ quest; a successful release starts a 15-minute cooldown. Normal completion\
+        \ does not start one.\\n' +\n      'QA quests require an independent tester\
+        \ and a ready, open PR with the QA label; PR authors cannot test their own\
+        \ PR as assigned QA.\\n' +\n      '- `/quests` — discover available quests\
+        \ and your assignments.\\n' +\n      '- `/feedback` — suggest improvements\
+        \ to the Guild Keeper.\\n' +\n      '- `/help` — see this list.\\n' +\n  \
+        \    '- `/review` — acknowledge an existing pending Guild proposal (only once).\\\
+        n\\n' +\n      '[Visit the Guild Hall](' + hall + ')');\n    if (cmd === '/quests')\
+        \ return reply(\n      '- [Available quests](' + available + ')\\n- [All open\
+        \ quests](' + board + ')\\n- [Your assigned quests](' + personal(actor) +\
+        \ ')\\n- [Guild Hall](' + hall + ')');\n    if (cmd === '/feedback') return\
+        \ reply('I would love to hear your ideas! Please post feedback in [the Guild\
+        \ Keeper feedback discussion](' + feedback + ').');\n\n    if (i.state !==\
+        \ 'open' || Object.values(dept).includes(n))\n      return reply('That command\
+        \ only applies to open quest or proposal issues, not closed issues or department\
+        \ noticeboards. [Quest board](' + board + ')');\n    const kinds = department(i);\n\
+        \    if (cmd === '/approve-design') {\n      if (!await isMaintainer()) return\
+        \ reply('Only a repository maintainer may accept a decoration design.');\n\
+        \      if (!botLogin) throw new Error('Bot identity unavailable for implementation\
+        \ deduplication.');\n      if (!decorationTitle(i) || kinds.length !== 1 ||\
+        \ kinds[0] !== 'design & illustration' ||\n          (!labels(i).includes(pending)\
+        \ && !labels(i).includes(accepted)) ||\n          labels(i).includes('guild-quest')\
+        \ || labels(i).includes(impl)) {\n        return reply('Please use this command\
+        \ only on a pending or accepted [Decoration] design submission with exactly\
+        \ the Design & Illustration department label. Existing quests and implementation\
+        \ issues are not eligible.');\n      }\n      const fields = formFields(i.body);\n\
+        \      const object = fields.get('object name');\n      const designer = fields.get('designer\
+        \ github username');\n      if (!filled(object) || object.length > 100 ||\
+        \ /[\\r\\n\\x00-\\x1f]/.test(object) || !filled(designer) || !hasValidLogin(designer))\
+        \ {\n        return reply('Please correct the Object name and Designer GitHub\
+        \ username fields before accepting the design. A single, valid GitHub username\
+        \ is required for credit.');\n      }\n      if (!validSVG(fields.get('svg\
+        \ — default state'))) {\n        return reply('A complete default-state SVG\
+        \ in its original form field is required before accepting the design. A maintainer\
+        \ can separately approve a concept-only proposal.');\n      }\n      const\
+        \ lookup = await request('GET', '/users/' + encodeURIComponent(designer),\
+        \ undefined, [404]);\n      if (lookup.status !== 200 || lookup.data?.type\
+        \ !== 'User' || lookup.data?.login?.toLowerCase() !== designer.toLowerCase())\
+        \ {\n        return reply('The Designer GitHub username does not identify\
+        \ a verified user account. Please correct it before accepting the design.');\n\
+        \      }\n      const credit = lookup.data.login;\n      const sourceMarker\
+        \ = '<!-- guild-design-source:' + n + ' -->';\n      const acknowledgmentMarker\
+        \ = '<!-- guild-design-accepted:' + n + ' -->';\n      const sourceUrl = web\
+        \ + '/issues/' + n;\n      const all = await paginate(base + '/issues', 'state=all&labels='\
+        \ + encodeURIComponent(impl));\n      let matches = all.filter(x => !x.pull_request\
+        \ && linesHave(x.body, sourceMarker));\n      // If the API ever drops or\
+        \ a maintainer removes the implementation label, still\n      // find the\
+        \ original marker before creating anything. Do not create a duplicate.\n \
+        \     if (!matches.length) {\n        const everyIssue = await paginate(base\
+        \ + '/issues', 'state=all');\n        matches = everyIssue.filter(x => !x.pull_request\
+        \ && linesHave(x.body, sourceMarker));\n      }\n      if (matches.length\
+        \ > 1 || (matches.length === 1 && !isOurBot(matches[0].user))) {\n       \
+        \ return reply('I found conflicting implementation records for this source.\
+        \ A maintainer needs to resolve them; I did not create another quest.');\n\
+        \      }\n      let target = matches[0];\n      if (!target) {\n        if\
+        \ (labels(i).includes(accepted)) return reply('The design is already marked\
+        \ accepted but its implementation record is missing. Please restore the link\
+        \ manually; I did not create another quest.');\n        const hub = (await\
+        \ request('GET', base + '/issues/13')).data;\n        if (hub.state !== 'open'\
+        \ || hub.pull_request) return reply('Development department #13 is unavailable.\
+        \ Design approval remains pending.');\n        const title = 'Quest: Implement\
+        \ ' + cleanName(object) + ' decoration (#' + n + ', ' + credit + ')';\n  \
+        \      const body = [\n          sourceMarker,\n          '',\n          '##\
+        \ Quest objective',\n          'Implement **' + safeMarkdown(object) + '**,\
+        \ the accepted decoration from [design submission #' + n + '](' + sourceUrl\
         \ + ').',\n          'Original designer: \\x60' + credit + '\\x60 (GitHub\
         \ username). Keep the designer credit separate from the implementer.',\n \
         \         '',\n          '## Scope and acceptance criteria',\n          '-\
@@ -468,6 +532,10 @@ jobs:
         \      }\n      if (existingQuest !== null)\n        return reply('One active\
         \ quest at a time: \\x60' + target + '\\x60 is already assigned to ' + questLink(existingQuest)\
         \ + '. Please finish that quest or release it before taking another.');\n\
+        \      let cooldown;\n      try { cooldown=await cooldownExpiry(target); }\n\
+        \      catch (_) { return reply('I cannot verify the contributor’s recent\
+        \ quest-release cooldown. No assignment was made. Please try again later or\
+        \ ask a maintainer.'); }\n      if (cooldown!==null) return reply(cooldownMessage(cooldown));\n\
         \      // Add, never replace, assignees. GitHub's eligibility rules apply\
         \ equally to a\n      // maintainer assignment and a self-claim. Never bypass\
         \ them by changing access.\n      const eligible = await request('GET', issuePath\
@@ -519,18 +587,46 @@ jobs:
         \ by @') + verifiedLogin + '! ' + status + ' Please link your PR to this quest\
         \ when you are ready. Good luck!', true);\n    }\n\n    if (!owners(i).includes(mine))\
         \ return reply('You can only release a quest assigned to you. I did not change\
-        \ anyone’s assignment.');\n    await request('DELETE', issuePath + '/assignees',\
-        \ {assignees:[actor]});\n    const after = await get();\n    if (owners(after).includes(mine))\
-        \ return reply('The release could not be verified. Please ask a maintainer.');\n\
-        \    if (owners(after).length || after.state !== 'open') return reply('Your\
-        \ assignment was released. Other assignees and issue state were preserved.');\n\
-        \    const status = await resolveStatus('Todo');\n    return reply('Your assignment\
-        \ was released. ' + status + ' Thank you for keeping the Guild informed!');\n\
-        \  } catch (err) {\n    // Report without exposing HTTP response bodies, credentials\
-        \ or contributor input.\n    console.error('Guild Keeper could not complete\
-        \ the command: ' + (err?.message || 'unknown failure'));\n    try { if (!opened)\
-        \ await reply('I could not finish this command. Please check the current issue\
-        \ state or ask a maintainer before trying again.'); }\n    catch (_) { console.error('Unable\
+        \ anyone’s assignment.');\n    // Prepare an append-only intent before touching\
+        \ assignment state. A failed\n    // attempt is cancelled; only a verified\
+        \ successful release normally starts\n    // cooldown. An unresolved intent\
+        \ lets claims fail safely after a crash.\n    let releaseId, intentAt;\n \
+        \   const operation = event.comment.id;\n    try {\n      releaseId=await\
+        \ identityFor(actor);\n      const current=await get();\n      if (current.state!=='open'\
+        \ || !current.assignees?.some(a=>a.id===releaseId && a.login?.toLowerCase()===mine))\n\
+        \        return reply('Your assignment changed before release. No cooldown\
+        \ was started.');\n      await verifyLedger();\n      intentAt=await writeCooldown('pending',releaseId,n,operation);\n\
+        \    } catch (_) {\n      return reply('I could not safely prepare the cooldown\
+        \ record. Your assignment was not changed; please try again later or ask a\
+        \ maintainer.');\n    }\n    let removal, after;\n    try {\n      removal=await\
+        \ request('DELETE',issuePath+'/assignees',{assignees:[actor]},[403,404,422]);\n\
+        \      after=await get();\n    } catch (_) {\n      // If the API outcome\
+        \ is ambiguous, keep the intent. A later claim can\n      // verify source\
+        \ state; never invent a successful release.\n      return reply('I could not\
+        \ verify whether your release succeeded. Please check the issue or ask a maintainer\
+        \ before taking another quest.');\n    }\n    if (removal.status>=400 || owners(after).includes(mine)\
+        \ || after.assignees?.some(a=>a.id===releaseId)) {\n      try { await writeCooldown('cancelled',releaseId,n,operation);\
+        \ }\n      catch (_) { return reply('The release was not confirmed and I could\
+        \ not record cancellation. Please ask a maintainer to check the issue.');\
+        \ }\n      return reply('The release was not confirmed by GitHub. No successful-release\
+        \ cooldown was started. Please ask a maintainer.');\n    }\n    if (!Array.isArray(after.assignees)\
+        \ || after.assignees.some(a=>!validUserId(a.id)))\n      return reply('I could\
+        \ not verify the release against GitHub user IDs. Please ask a maintainer\
+        \ before taking another quest.');\n    let releasedAt;\n    try { releasedAt=await\
+        \ writeCooldown('released',releaseId,n,operation); }\n    catch (_) {\n  \
+        \    // Removal was verified, so the durable pending record preserves a\n\
+        \      // conservative window if the confirmation write is unavailable.\n\
+        \      releasedAt=intentAt;\n    }\n    let status='';\n    if (owners(after).length\
+        \ || after.state!=='open') status='Other assignees and issue state were preserved.';\n\
+        \    else { try { status=await resolveStatus('Todo'); } catch (_) { status='I\
+        \ could not verify the issue status update; a maintainer should check it.';\
+        \ } }\n    return reply('Your assignment was released. '+status+' '+cooldownMessage(releasedAt+cooldownMs)+'\
+        \ Thank you for keeping the Guild informed!');\n  } catch (err) {\n    //\
+        \ Report without exposing HTTP response bodies, credentials or contributor\
+        \ input.\n    console.error('Guild Keeper could not complete the command:\
+        \ ' + (err?.message || 'unknown failure'));\n    try { if (!opened) await\
+        \ reply('I could not finish this command. Please check the current issue state\
+        \ or ask a maintainer before trying again.'); }\n    catch (_) { console.error('Unable\
         \ to post failure notice.'); }\n    throw new Error('Guild command failed;\
         \ inspect the preceding API status.');\n  }\n};\n\nconst fs = require('node:fs');\n\
         const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));\n\
