@@ -1,0 +1,21 @@
+name: Lexicat Guild QA signal
+'on':
+  pull_request:
+    types: [labeled, unlabeled, synchronize, ready_for_review, converted_to_draft, reopened, closed]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+# Unprivileged wake-only workflow. Never checkout, run PR code, access secrets,
+# publish artifacts, or pass PR-supplied payload data to the reconciler.
+permissions: {}
+jobs:
+  wake:
+    if: >-
+      github.repository == 'Shichen-Ding/lexicat' &&
+      (contains(github.event.pull_request.labels.*.name, 'qa-needed') ||
+       github.event.label.name == 'qa-needed')
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Request trusted metadata reconciliation
+        run: echo "Guild QA metadata changed."

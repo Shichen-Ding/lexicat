@@ -1,54 +1,43 @@
 name: Lexicat Guild PR QA
 'on':
-  pull_request_target:
-    types:
-      - labeled
-      - synchronize
-      - ready_for_review
-      - reopened
+  workflow_run:
+    workflows: [Lexicat Guild QA signal]
+    types: [completed]
+  issues:
+    types: [opened, assigned, unassigned, closed, reopened, labeled, unlabeled, edited]
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number to reconcile (optional; blank reconciles all QA candidates)
+        required: false
+        default: ''
+        type: string
 
-# This workflow uses the Actions token only for PR metadata. All issue writes
-# use the installation token of the existing issues-only Guild Keeper app.
+# Trusted metadata-only reconciler: no PR checkout, code, artifacts or signal payload data.
 permissions:
   pull-requests: read
+  issues: read
+  statuses: write
 
 jobs:
   qa:
     if: >-
       github.repository == 'Shichen-Ding/lexicat' &&
       vars.GUILD_APP_ID != '' &&
-      ((github.event.action == 'labeled' && github.event.label.name == 'qa-needed' && github.event.sender.type == 'User') ||
-      ((github.event.action == 'synchronize' || github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
-       contains(github.event.pull_request.labels.*.name, 'qa-needed'))) &&
-      github.event.pull_request.state == 'open' &&
-      github.event.pull_request.draft == false
+      (github.event_name != 'issues' ||
+       contains(github.event.issue.labels.*.name, 'guild-qa-review') ||
+       github.event.label.name == 'guild-qa-review')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     concurrency:
       group: lexicat-guild-global-queue
       queue: max
       cancel-in-progress: false
     steps:
-      - name: Validate PR metadata event
-        id: gate
-        run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const e = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
-          const labeled = e.action === 'labeled' && e.label?.name === 'qa-needed' &&
-            e.sender?.type === 'User' && e.sender?.login?.toLowerCase() === process.env.GITHUB_ACTOR?.toLowerCase();
-          const update = ['synchronize','ready_for_review','reopened'].includes(e.action) &&
-            e.pull_request?.labels?.some(l=>l.name==='qa-needed');
-          if (process.env.GITHUB_EVENT_NAME === 'pull_request_target' &&
-              e.repository?.full_name?.toLowerCase() === 'shichen-ding/lexicat' &&
-              Number.isSafeInteger(e.number) && e.number > 0 && e.pull_request?.number === e.number &&
-              e.pull_request?.state==='open' && e.pull_request?.draft===false && (labeled || update)) {
-            fs.appendFileSync(process.env.GITHUB_OUTPUT,'run=yes\n');
-          }
-          NODE
-      - name: Authenticate as Guild Keeper
+      - name: Authenticate as Guild Keeper (issues only)
         id: app-token
-        if: steps.gate.outputs.run == 'yes'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
         with:
           app-id: ${{ vars.GUILD_APP_ID }}
@@ -56,15 +45,14 @@ jobs:
           owner: Shichen-Ding
           repositories: lexicat
           permission-issues: write
-      - name: Create or refresh QA quest
-        if: steps.gate.outputs.run == 'yes'
+      - name: Reconcile QA quests and native GitHub reviews
         env:
           GUILD_TOKEN: ${{ steps.app-token.outputs.token }}
           GUILD_APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          PR_READ_TOKEN: ${{ github.token }}
+          QA_API_TOKEN: ${{ github.token }}
         run: |
           node <<'NODE'
-          const handleQA = async function handleQA(event, ctx, prRequest, issueRequest) {
+          const createQA = async function handleQA(event, ctx, prRequest, issueRequest) {
             const full = 'Shichen-Ding/lexicat';
             const base = '/repos/' + full;
             const web = 'https://github.com/' + full;
@@ -95,7 +83,7 @@ jobs:
             const hasSource = x => markers(x.body,'<!-- guild-qa-pr:').includes(source);
             const parentValid = p => p?.number===12 && p.repository_url?.toLowerCase()===('https://api.github.com'+base).toLowerCase();
           
-            if (ctx.eventName !== 'pull_request_target' || event.repository?.full_name?.toLowerCase() !== full.toLowerCase() ||
+            if (ctx.eventName !== 'guild-qa-reconcile' || event.repository?.full_name?.toLowerCase() !== full.toLowerCase() ||
                 !validID(n) || event.pull_request?.number !== n || !['labeled','synchronize','ready_for_review','reopened'].includes(action) ||
                 !botLogin) return {ok:false,message:'Invalid or unverified PR event. No changes made.'};
             if (action==='labeled' && event.label?.name!=='qa-needed') return {ok:true,message:'Unrelated label; no changes made.'};
@@ -231,42 +219,250 @@ jobs:
             return {ok:true,message:'Verified one QA quest (#'+quest.number+') linked to Testing & QA #12 for PR #'+n+'.',issue:quest.number};
           };
           
-          const fs = require('node:fs');
-          const e = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
-          const base = '/repos/Shichen-Ding/lexicat/';
+          const reconcile = async function reconcile(event,ctx,api,appApi,createQA) {
+           const full='Shichen-Ding/lexicat',base='/repos/'+full,web='https://github.com/'+full,context='Guild QA approval';
+           const trustedBot={id:374923219,login:'lexicat-guild-keeper[bot]'};
+           const validId=id=>Number.isSafeInteger(id)&&id>0;
+           const validSha=sha=>typeof sha==='string'&&/^[a-f0-9]{40}$/i.test(sha);
+           const validLogin=s=>typeof s==='string'&&/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\[bot\])?$/.test(s)&&!s.includes('--');
+           const labels=i=>(i.labels||[]).map(x=>typeof x==='string'?x:x.name);
+           const isBot=u=>u?.type==='Bot'&&u.id===trustedBot.id&&u.login?.toLowerCase()===trustedBot.login;
+           const lines=(body,prefix)=>typeof body==='string'?body.split(/\r?\n/).map(x=>x.trim()).filter(x=>x.startsWith(prefix)):[];
+           const get=async p=>(await api('GET',p)).data;
+           const paginate=async(path,q='')=>{
+             const all=[];
+             for(let page=1;page<=1000;page++){
+               const data=await get(path+'?'+(q?q+'&':'')+'per_page=100&page='+page);
+               if(!Array.isArray(data))throw Error('Unverified paginated API response.');
+               all.push(...data);if(data.length<100)return all;
+             }
+             throw Error('Pagination limit exceeded.');
+           };
+           const prLink=n=>web+'/pull/'+n,questLink=n=>web+'/issues/'+n;
+           const sortEvents=(events)=>{
+             for(const x of events)if(!validId(x.id)||!Number.isFinite(Date.parse(x.created_at)))throw Error('Unverified event timestamp or ID.');
+             return [...events].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
+           };
+           const readMarker=q=>{
+             const sm=lines(q?.body,'<!-- guild-qa-pr:');
+             const am=lines(q?.body,'<!-- guild-qa-author:');
+             const s=sm.length===1&&sm[0].match(/^<!-- guild-qa-pr:([1-9]\d*) -->$/);
+             const a=am.length===1&&am[0].match(/^<!-- guild-qa-author:([1-9]\d*):([A-Za-z0-9-]+(?:\[bot\])?) -->$/);
+             if(!s||!a||!validId(Number(s[1]))||!validId(Number(a[1]))||!validLogin(a[2]))return null;
+             return {pr:Number(s[1]),author:Number(a[1]),login:a[2]};
+           };
+           const output=(state,description,url)=>({state,description,target_url:url,context});
+           const pending=(text,url)=>output('pending',text,url);
+           const failure=(text,url)=>output('failure',text,url);
+           const verifyPR=(p,n)=>p?.number===n&&validId(p.id)&&validSha(p.head?.sha)&&validId(p.user?.id)&&
+             validLogin(p.user?.login)&&p.base?.repo?.full_name?.toLowerCase()===full.toLowerCase()&&Array.isArray(p.labels);
+           const active=p=>p.state==='open'&&p.draft===false&&labels(p).includes('qa-needed');
+           const repo=await get(base);
+           if(repo?.full_name?.toLowerCase()!==full.toLowerCase()||!validId(repo.owner?.id)||!validLogin(repo.owner?.login)||
+             event.repository?.full_name?.toLowerCase()!==full.toLowerCase()||
+             !['workflow_run','workflow_dispatch','schedule','issues'].includes(ctx.eventName))
+             throw Error('Unverified repository or trigger.');
+           // The workflow_run is only a wake-up signal. Ignore head/ref, PR list, conclusions, artifacts, logs and payload output.
+           if(ctx.eventName==='workflow_run'&&event.workflow_run?.name!=='Lexicat Guild QA signal')
+             return [{message:'Unrelated workflow signal ignored.',ok:true}];
+           const maintainer=async user=>{
+             if(user?.type!=='User'||!validId(user.id)||!validLogin(user.login))return false;
+             if(user.id===repo.owner.id&&user.login.toLowerCase()===repo.owner.login.toLowerCase())return true;
+             const r=await appApi('GET',base+'/collaborators/'+encodeURIComponent(user.login)+'/permission',undefined,[403,404]);
+             return r.status===200&&r.data?.user?.id===user.id&&r.data?.user?.login?.toLowerCase()===user.login.toLowerCase()&&
+               (r.data?.permission==='admin'||['admin','maintain'].includes(r.data?.role_name));
+           };
+           let manualNumber=null;
+           if(ctx.eventName==='workflow_dispatch'){
+             if(event.sender?.login?.toLowerCase()!==ctx.actor?.toLowerCase()||
+                ctx.ref!=='refs/heads/'+repo.default_branch||!await maintainer(event.sender))
+               throw Error('Manual reconciliation requires a verified repository maintainer on the default branch.');
+             const value=event.inputs?.pr??'';
+             if(typeof value!=='string'||(value!==''&&(!/^[1-9]\d*$/.test(value)||!validId(Number(value)))))
+               throw Error('Invalid PR number.');
+             if(value)manualNumber=Number(value);
+           }
+           const openPRs=await paginate(base+'/pulls','state=open');
+           const known=await paginate(base+'/issues','state=all&labels=guild-qa-review');
+           const knownPrs=new Set(known.filter(q=>isBot(q.user)&&!q.pull_request).map(q=>readMarker(q)?.pr).filter(validId));
+           const candidates=new Set();
+           if(manualNumber!==null)candidates.add(manualNumber);
+           else {
+             for(const p of openPRs)
+               if(validId(p.number)&&(labels(p).includes('qa-needed')||knownPrs.has(p.number)))candidates.add(p.number);
+             // Closed PRs with a recorded QA quest are relevant only recently; no need to scan ancient history every wake.
+             const cutoff=Date.now()-24*60*60*1000;
+             for(let page=1;page<=1000;page++){
+               const list=await get(base+'/pulls?state=closed&sort=updated&direction=desc&per_page=100&page='+page);
+               if(!Array.isArray(list))throw Error('Unverified closed PR list.');
+               for(const p of list)if(Date.parse(p.updated_at)>=cutoff&&knownPrs.has(p.number))candidates.add(p.number);
+               if(list.length<100||list.some(p=>Number.isFinite(Date.parse(p.updated_at))&&Date.parse(p.updated_at)<cutoff))break;
+               if(page===1000)throw Error('Closed PR pagination limit exceeded.');
+             }
+           }
+           const latestLabel=async n=>{
+             const events=await paginate(base+'/issues/'+n+'/events');
+             const relevant=sortEvents(events.filter(x=>['labeled','unlabeled'].includes(x.event)&&x.label?.name==='qa-needed'));
+             const last=relevant[0];
+             return last?.event==='labeled'&&await maintainer(last.actor)?last.actor:null;
+           };
+           const exactQuest=async n=>{
+             const all=await paginate(base+'/issues','state=all&labels=guild-qa-review');
+             const matches=all.filter(q=>!q.pull_request&&lines(q.body,'<!-- guild-qa-pr:').includes('<!-- guild-qa-pr:'+n+' -->'));
+             if(matches.length!==1)return {error:matches.length?'Multiple QA quest records need maintainer review.':'Waiting for a linked Guild QA quest.'};
+             const candidate=await get(base+'/issues/'+matches[0].number);
+             if(candidate?.number!==matches[0].number)return {error:'QA quest identity could not be verified.'};
+             return {quest:candidate};
+           };
+           const verifyQuest=async(q,pr)=>{
+             const marker=readMarker(q);
+             const required=['guild-quest','testing & quality assurance','guild-qa-review'];
+             const categories=['development','design & illustration','language & documentation'];
+             if(!q||q.pull_request||!isBot(q.user)||!marker||marker.pr!==pr.number||marker.author!==pr.user.id||
+               !required.every(l=>labels(q).includes(l))||labels(q).includes('guild-proposal')||categories.some(l=>labels(q).includes(l)))
+                return {error:'QA quest source, author or labels could not be verified.'};
+             const parent=await api('GET',base+'/issues/'+q.number+'/parent',undefined,[404]);
+             if(parent.status!==200||parent.data?.number!==12||parent.data?.repository_url?.toLowerCase()!==('https://api.github.com'+base).toLowerCase())
+                return {error:'QA quest is not linked to Testing & QA #12.'};
+             if(q.state!=='open'&&!(q.state==='closed'&&q.state_reason==='completed'))
+                return {pending:'QA quest is not open or completed.'};
+             if(!Array.isArray(q.assignees)||q.assignees.length!==1)
+                return {pending:'Waiting for exactly one assigned independent QA reviewer.'};
+             const assigned=q.assignees[0];
+             if(assigned.type!=='User'||!validId(assigned.id)||!validLogin(assigned.login))
+                return {error:'QA assignee identity could not be verified.'};
+             if(assigned.id===pr.user.id)return {error:'PR author cannot independently approve their own QA review.'};
+             return {assigned};
+           };
+           const evaluate=async(pr)=>{
+             const picked=await exactQuest(pr.number);
+             if(!picked.quest)return (picked.error.startsWith('Waiting')?pending:failure)(picked.error,prLink(pr.number));
+             const q=picked.quest,url=questLink(q.number);
+             const verified=await verifyQuest(q,pr);
+             if(verified.error)return failure(verified.error,url);
+             if(verified.pending)return pending(verified.pending,url);
+             const reviewer=verified.assigned;
+             const events=await paginate(base+'/issues/'+q.number+'/events');
+             const assignment=sortEvents(events.filter(x=>['assigned','unassigned'].includes(x.event)&&x.assignee?.id===reviewer.id))[0];
+             if(!assignment||assignment.event!=='assigned')return pending('Waiting for verified QA assignment history.',url);
+             const reviews=await paginate(base+'/pulls/'+pr.number+'/reviews');
+             const decisive=reviews.filter(x=>x.user?.id===reviewer.id&&x.user.type==='User'&&
+               ['APPROVED','CHANGES_REQUESTED','DISMISSED'].includes(x.state));
+             for(const r of decisive)if(!validId(r.id)||!Number.isFinite(Date.parse(r.submitted_at)))throw Error('Unverified review order.');
+             decisive.sort((a,b)=>Date.parse(b.submitted_at)-Date.parse(a.submitted_at)||b.id-a.id);
+             const latest=decisive[0];
+             if(!latest)return pending('Waiting for native approval from the assigned QA reviewer.',url);
+             const reviewUrl=prLink(pr.number)+'#pullrequestreview-'+latest.id;
+             if(latest.state==='CHANGES_REQUESTED')return failure('The assigned QA reviewer requested changes.',reviewUrl);
+             if(latest.state==='DISMISSED')return pending('QA approval was dismissed; a new approval is required.',reviewUrl);
+             if(!validSha(latest.commit_id)||latest.commit_id.toLowerCase()!==pr.head.sha.toLowerCase())
+                return pending('QA approval is for an older commit; review the current head.',url);
+             if(Date.parse(latest.submitted_at)<Date.parse(assignment.created_at))
+                return pending('Approval predates the current QA assignment; review again.',url);
+             // Re-read assignment and identity just before returning success. The PR itself is checked again before status publication.
+             const current=await get(base+'/issues/'+q.number);
+             const v2=await verifyQuest(current,pr);
+             if(v2.error||v2.pending||v2.assigned?.id!==reviewer.id)return pending('QA assignment changed; another independent approval is needed.',url);
+             return output('success','Independent QA approval verified for this exact PR head.',reviewUrl);
+           };
+           const writeIfChanged=async (sha,desired)=>{
+             let previous=null;
+             for(let page=1;page<=1000;page++){
+                const statuses=await get(base+'/commits/'+sha+'/statuses?per_page=100&page='+page);
+                if(!Array.isArray(statuses))throw Error('Commit status list unavailable.');
+                previous=statuses.find(x=>x.context?.toLowerCase()===context.toLowerCase());
+                if(previous||statuses.length<100)break;
+                if(page===1000)throw Error('Status pagination limit exceeded.');
+             }
+             if(previous?.creator?.type==='Bot'&&previous.creator.login?.toLowerCase()==='github-actions[bot]'&&
+                previous.state===desired.state&&previous.description===desired.description&&previous.target_url===desired.target_url)return false;
+             const written=await api('POST',base+'/statuses/'+sha,desired);
+             if(written.status!==201||written.data?.state!==desired.state||written.data?.context!==context)
+                throw Error('Commit status write was not verified.');
+             return true;
+           };
+           const results=[];
+           for(const n of candidates){
+             let pr;
+             try{pr=await get(base+'/pulls/'+n)}catch(_){results.push({ok:false,message:'PR #'+n+' could not be fetched.'});continue;}
+             if(!verifyPR(pr,n)){results.push({ok:false,message:'PR #'+n+' metadata could not be verified.'});continue;}
+             if(!active(pr)&&!knownPrs.has(n)){results.push({ok:true,message:'PR #'+n+' is not a Guild QA candidate; no status written.'});continue;}
+             const sha=pr.head.sha.toLowerCase();
+             if(!active(pr)&&openPRs.some(p=>p.number!==n&&p.head?.sha?.toLowerCase()===sha)) {results.push({ok:true,message:'PR #'+n+' inactive with a shared open head; status belongs to the open PR.'});continue;}
+             let desired;
+             try{
+               if(!active(pr))desired=pending(pr.state!=='open'?'QA inactive: PR is closed.':pr.draft!==false?'QA inactive: PR is a draft.':'QA inactive: QA label was removed.',prLink(n));
+               else if(openPRs.some(p=>p.number!==n&&p.head?.sha?.toLowerCase()===sha))
+                 desired=pending('Multiple open PRs share this head; QA gate cannot distinguish them.',web+'/pulls');
+               else {
+                 const labelActor=await latestLabel(n);
+                 if(!labelActor)desired=pending('Waiting for a verified maintainer to apply the QA label.',prLink(n));
+                 else {
+                   // Synthetic event consists only of independently verified current GitHub metadata.
+                   // Nothing from a PR/review signal or artifact is consumed.
+                   let creation;
+                   try{
+                     const synthetic={number:n,action:'labeled',label:{name:'qa-needed'},sender:labelActor,repository:repo,pull_request:{number:n}};
+                     creation=await createQA(synthetic,{eventName:'guild-qa-reconcile',actor:labelActor.login,appSlug:ctx.appSlug},
+                       (m,p,d,a)=>api(m,p,d,a),(m,p,d,a)=>m==='GET'&&!p.includes('/collaborators/')?api(m,p,d,a):appApi(m,p,d,a));
+                   }catch(_){creation={ok:false};}
+                   desired=creation.ok?await evaluate(pr):pending('Waiting for a verified linked QA quest; maintainer may retry.',prLink(n));
+                 }
+               }
+             }catch(_){desired=output('error','QA verification unavailable; an independent current review could not be confirmed.',prLink(n));}
+             try{
+                const current=await get(base+'/pulls/'+n);
+                if(!verifyPR(current,n)||current.head.sha.toLowerCase()!==sha||active(current)!==active(pr)){
+                  results.push({ok:false,message:'PR #'+n+' changed during reconciliation; status deferred to the next wake.'});continue;
+                }
+                const changed=await writeIfChanged(sha,desired);
+                results.push({ok:desired.state!=='error',message:'PR #'+n+': '+desired.state+' — '+desired.description+(changed?' (updated)':' (unchanged)')});
+             }catch(_){results.push({ok:false,message:'PR #'+n+' commit status could not be verified or written.'});}
+           }
+           return results;
+          };
+          
+          const fs=require('node:fs');
+          const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const base='/repos/Shichen-Ding/lexicat';
           async function call(token,method,path,data,allow=[]) {
-            if (!token) throw Error('Required token unavailable.');
-            const r=await fetch('https://api.github.com'+path,{
-              method,redirect:'error',headers:{
-                Accept:'application/vnd.github+json',Authorization:'Bearer '+token,
-                'X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json','User-Agent':'Lexicat-Guild-QA'
-              },
-              ...(data===undefined?{}:{body:JSON.stringify(data)}),signal:AbortSignal.timeout(20000)
-            });
-            if (!r.ok&&!allow.includes(r.status)) throw Error(method+' GitHub API returned '+r.status);
-            let result=null;
-            if (r.status!==204) { const body=await r.text(); if (body) result=JSON.parse(body); }
+            if(!token)throw Error('Required token missing.');
+            const r=await fetch('https://api.github.com'+path,{method,redirect:'error',headers:{
+              Accept:'application/vnd.github+json',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2026-03-10',
+              'Content-Type':'application/json','User-Agent':'Lexicat-Guild-QA'
+            },...(data===undefined?{}:{body:JSON.stringify(data)}),signal:AbortSignal.timeout(20000)});
+            if(!r.ok&&!allow.includes(r.status))throw Error(method+' GitHub API returned '+r.status);
+            let result=null;if(r.status!==204){const s=await r.text();if(s)result=JSON.parse(s);}
             return {status:r.status,data:result};
           }
-          async function prRead(method,path,data,allow=[]) {
-            if (method!=='GET'||path!==base+'pulls/'+e.number||data!==undefined) throw Error('Blocked non-metadata PR request.');
-            return call(process.env.PR_READ_TOKEN,method,path,data,allow);
+          async function api(method,path,data,allow=[]) {
+            const relative=path.startsWith(base)?path.slice(base.length):null;
+            if(relative===null)throw Error('Blocked unrelated API request.');
+            if(method==='GET'&&data===undefined&&(relative===''||/^\/(?:pulls|issues)(?:\/[1-9]\d*(?:\/(?:reviews|events|parent|comments))?)?(?:\?.*)?$/.test(relative)||
+                /^\/commits\/[a-f0-9]{40}\/statuses(?:\?.*)?$/.test(relative)))
+              return call(process.env.QA_API_TOKEN,method,path,data,allow);
+            if(method==='POST'&&/^\/statuses\/[a-f0-9]{40}$/.test(relative)&&data?.context==='Guild QA approval')
+              return call(process.env.QA_API_TOKEN,method,path,data,allow);
+            throw Error('Blocked non-metadata or non-status request.');
           }
-          async function issues(method,path,data,allow=[]) {
-            if (!['GET','POST'].includes(method)||(!path.startsWith(base+'issues')&&!(method==='GET'&&path.startsWith(base+'collaborators/')&&path.endsWith('/permission'))))
-              throw Error('Blocked non-issue App request.');
-            return call(process.env.GUILD_TOKEN,method,path,data,allow);
+          async function appApi(method,path,data,allow=[]) {
+            if(!path.startsWith(base+'/'))throw Error('Blocked unrelated App request.');
+            const relative=path.slice(base.length);
+            if((method==='GET'&&/^\/collaborators\/[A-Za-z0-9-]{1,39}\/permission$/.test(relative))||
+               (method==='POST'&&/^\/issues(?:\/[1-9]\d*\/(?:labels|comments|sub_issues))?$/.test(relative)))
+              return call(process.env.GUILD_TOKEN,method,path,data,allow);
+            throw Error('Blocked App request outside issue writes or role verification.');
           }
-          async function run() {
-            try {
-              const result=await handleQA(e,{eventName:process.env.GITHUB_EVENT_NAME,actor:process.env.GITHUB_ACTOR,appSlug:process.env.GUILD_APP_SLUG},prRead,issues);
-              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild QA result\n\n'+result.message+'\n');
-              if (!result.ok) process.exitCode=1;
-            } catch (err) {
-              console.error('Guild QA did not finish: '+(err?.message||'unknown failure'));
-              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild QA result\n\nThe QA operation could not be verified. No PR was merged or closed. A maintainer may retry after checking the existing record.\n');
-              process.exitCode=1;
-            }
+          async function run(){
+           try{
+            const results=await reconcile(event,{eventName:process.env.GITHUB_EVENT_NAME,actor:process.env.GITHUB_ACTOR,ref:process.env.GITHUB_REF,appSlug:process.env.GUILD_APP_SLUG},api,appApi,createQA);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild QA reconciliation\n\n'+(results.length?results.map(x=>'- '+x.message).join('\n'):'No Guild QA candidates.')+'\n\nAdvisory status only: no branch protection, merge, close or reopen action is performed.\n');
+            if(results.some(x=>!x.ok))process.exitCode=1;
+           }catch(err){
+            console.error('Guild QA reconciliation failed: '+(err?.message||'unknown failure'));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild QA reconciliation\n\nUnable to verify current QA state. No PR was merged or closed.\n');
+            process.exitCode=1;
+           }
           }
           run();
           NODE
