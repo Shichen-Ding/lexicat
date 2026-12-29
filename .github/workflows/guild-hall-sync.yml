@@ -21,17 +21,90 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sync:
-    if: github.repository == 'Shichen-Ding/lexicat' && (github.event_name == 'workflow_dispatch' || (!github.event.issue.pull_request && (contains(github.event.issue.labels.*.name, 'guild-quest') || contains(github.event.issue.labels.*.name, 'guild-design-accepted') || github.event.label.name == 'guild-quest')))
+    if: github.repository == 'Shichen-Ding/lexicat' && (github.event_name == 'workflow_dispatch'
+      || (!github.event.issue.pull_request && (contains(github.event.issue.labels.*.name,
+      'guild-quest') || contains(github.event.issue.labels.*.name, 'guild-design-accepted')
+      || github.event.label.name == 'guild-quest')))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
     - name: Refresh managed quest table
       env:
         GH_TOKEN: ${{ github.token }}
-      run: "node <<'NODE'\nconst REPO = 'Shichen-Ding/lexicat';\nconst WEB = 'https://github.com/' + REPO;\nconst BEGIN = '<!-- GUILD-QUEST-TABLE:START -->';\nconst END = '<!-- GUILD-QUEST-TABLE:END -->';\nconst DEPARTMENTS = [\n  ['design & illustration','\U0001F3A8 Design'],\n  ['language & documentation','\U0001F4DA Language'],\n  ['testing & quality assurance','\U0001F50D QA'],\n  ['development','⚙️ Development']\n];\nconst names = i => (i.labels || []).map(l => typeof l === 'string' ? l : l.name);\nconst safe = value => String(value || '').replace(/[\\u0000-\\u001F\\u007F]/g, ' ')\n  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')\n  .replace(/@/g,'＠').replace(/[\\\\[\\]()*_#|~!]/g,'\\\\$&').trim();\nfunction renderBoard(issues) {\n  const rows = [];\n  const seen = new Set();\n  for (const i of issues) {\n    const ls = names(i);\n    if (i.state !== 'open' || i.pull_request || !Number.isSafeInteger(i.number) ||\n        i.number <= 0 || [10,11,12,13].includes(i.number)\
-        \ ||\n        !ls.includes('guild-quest') || ls.includes('guild-proposal') ||\n        ls.includes('guild-design-accepted') || seen.has(i.number)) continue;\n    seen.add(i.number);\n    const dep = DEPARTMENTS.findIndex(([key]) => ls.includes(key));\n    const matched = String(i.body || '').match(/^\\*\\*Difficulty:\\*\\*\\s*(.+)$/m);\n    const difficulty = matched ? safe(matched[1].split(' · ')[0].slice(0,60))\n      : ls.includes('good first issue') ? 'Beginner-friendly' : '—';\n    const assignees = (i.assignees || []).map(a=>a.login).filter(a=>/^[A-Za-z0-9-]{1,39}$/.test(a));\n    const native = typeof i.status === 'string' ? i.status : i.status?.name;\n    const status = assignees.length ? (native === 'In review' ? 'In review · ' : 'Claimed · ') + assignees.map(safe).join(', ')\n      : i.number === 18 ? 'Reserved · coordinate first' : 'Available';\n    const title = safe(String(i.title || 'Quest').replace(/^Quest:\\s*/i,'').slice(0,240));\n    rows.push({n:i.number, dep:dep<0?99:dep,\n\
-        \      line:'| [#'+i.number+' · '+title+']('+WEB+'/issues/'+i.number+') | '+(DEPARTMENTS[dep]?.[1]||'Other')+' | '+difficulty+' | '+status+' |'});\n  }\n  rows.sort((a,b)=>a.dep-b.dep||a.n-b.n);\n  const heading = '### Current quests ('+rows.length+' open)';\n  return [heading,'','This table follows the approved quest list automatically. Open a quest to check its latest status before claiming.','',\n    ...(rows.length ? ['| Quest | Department | Difficulty | Status |','| --- | --- | --- | --- |',...rows.map(r=>r.line)] : ['No open quests at the moment.'])\n  ].join('\\n');\n}\nfunction replaceBoard(body, rendered) {\n  if(typeof body !== 'string') throw new Error('Missing discussion body.');\n  const hits = marker => body.split(marker).length - 1;\n  if (hits(BEGIN)===1 && hits(END)===1) {\n    const start = body.indexOf(BEGIN), end = body.indexOf(END);\n    if (start >= end) throw new Error('Quest table markers out of order.');\n    return body.slice(0,start+BEGIN.length)+'\\n'+rendered+'\\\
-        n'+body.slice(end);\n  }\n  if (hits(BEGIN)||hits(END)) throw new Error('Ambiguous or incomplete quest table markers.');\n  const oldHeading = '### Starter quests\\n';\n  const oldFooter = 'This is the starting selection, not the full or live list. Check the Quest Board link or the department\\'s sub-issues for new quests and current progress.';\n  if(hits(oldHeading)!==1 || hits(oldFooter)!==1) throw new Error('Expected original quest section not found. Refusing to overwrite discussion.');\n  const start=body.indexOf(oldHeading), end=body.indexOf(oldFooter);\n  if(start>=end) throw new Error('Invalid quest section boundaries.');\n  return body.slice(0,start)+BEGIN+'\\n'+rendered+'\\n'+END+body.slice(end+oldFooter.length);\n}\nasync function sync() {\n  if(process.env.GITHUB_REPOSITORY!==REPO) throw new Error('Unexpected repository.');\n  const token=process.env.GH_TOKEN;\n  if(!token) throw new Error('Missing ephemeral workflow token.');\n  const request=async (path,method='GET',payload)\
-        \ => {\n    const res=await fetch('https://api.github.com'+path,{method,redirect:'error',\n      headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':'application/json','User-Agent':'Lexicat-Guild-Hall-Sync','X-GitHub-Api-Version':'2026-03-10'},\n      ...(payload===undefined?{}:{body:JSON.stringify(payload)}),signal:AbortSignal.timeout(20000)});\n    if(!res.ok) throw new Error('GitHub API returned '+res.status);\n    const data=await res.json();\n    if(data.errors?.length) throw new Error('GitHub GraphQL rejected the operation: '+String(data.errors[0].message).slice(0,200));\n    return data;\n  };\n  const issues=[];\n  for(let page=1;page<=100;page++){\n    const list=await request('/repos/'+REPO+'/issues?state=open&labels=guild-quest&per_page=100&sort=created&direction=asc&page='+page);\n    if(!Array.isArray(list)) throw new Error('Unexpected issues API result.');\n    issues.push(...list);\n    if(list.length<100) break;\n    if(page===100)\
-        \ throw new Error('Pagination limit; refusing to publish incomplete board.');\n  }\n  const rendered=renderBoard(issues);\n  const query='query {repository(owner:\"Shichen-Ding\",name:\"lexicat\"){discussion(number:14){id body viewerCanUpdate}}}';\n  const d=(await request('/graphql','POST',{query})).data?.repository?.discussion;\n  if(d?.id!=='D_kwDOWDvoq84AspqH') throw new Error('Unexpected discussion ID.');\n  if(!d.viewerCanUpdate) throw new Error('Workflow token cannot update the Guild Hall discussion.');\n  const body=replaceBoard(d.body,rendered);\n  if(body===d.body){console.log('Quest table already up to date.');return;}\n  const mutation='mutation($id:ID!,$body:String!){updateDiscussion(input:{discussionId:$id,body:$body}){discussion{id body}}}';\n  const result=(await request('/graphql','POST',{query:mutation,variables:{id:d.id,body}})).data?.updateDiscussion?.discussion;\n  if(result?.id!==d.id || result?.body!==body) throw new Error('Unable to verify Guild Hall update.');\n\
-        \  console.log('Guild Hall quest table updated.');\n}\nsync().catch(e=>{console.error(e.message);process.exitCode=1;});\nNODE"
+      run: "node <<'NODE'\nconst REPO = 'Shichen-Ding/lexicat';\nconst WEB = 'https://github.com/'\
+        \ + REPO;\nconst BEGIN = '<!-- GUILD-QUEST-TABLE:START -->';\nconst END =\
+        \ '<!-- GUILD-QUEST-TABLE:END -->';\nconst DEPARTMENTS = [\n  ['design & illustration','\U0001F3A8\
+        \ Design'],\n  ['language & documentation','\U0001F4DA Language'],\n  ['testing\
+        \ & quality assurance','\U0001F50D QA'],\n  ['development','⚙️ Development']\n\
+        ];\nconst names = i => (i.labels || []).map(l => typeof l === 'string' ? l\
+        \ : l.name);\nconst safe = value => String(value || '').replace(/[\\u0000-\\\
+        u001F\\u007F]/g, ' ')\n  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')\n\
+        \  .replace(/@/g,'＠').replace(/[\\\\[\\]()*_#|~!\\x60]/g,'\\\\$&').trim();\n\
+        function renderBoard(issues) {\n  const rows = [];\n  const seen = new Set();\n\
+        \  for (const i of issues) {\n    const ls = names(i);\n    if (i.state !==\
+        \ 'open' || i.pull_request || !Number.isSafeInteger(i.number) ||\n       \
+        \ i.number <= 0 || [10,11,12,13].includes(i.number) ||\n        !ls.includes('guild-quest')\
+        \ || ls.includes('guild-proposal') ||\n        ls.includes('guild-design-accepted')\
+        \ || seen.has(i.number)) continue;\n    seen.add(i.number);\n    const dep\
+        \ = DEPARTMENTS.findIndex(([key]) => ls.includes(key));\n    const matched\
+        \ = String(i.body || '').match(/^\\*\\*Difficulty:\\*\\*\\s*(.+)$/m);\n  \
+        \  const difficulty = matched ? safe(matched[1].split(' · ')[0].slice(0,60))\n\
+        \      : ls.includes('good first issue') ? 'Beginner-friendly' : '—';\n  \
+        \  const assigned = Array.isArray(i.assignees) && i.assignees.length > 0;\n\
+        \    const assignees = (i.assignees || []).map(a=>a?.login).filter(a=>/^[A-Za-z0-9-]{1,39}$/.test(a));\n\
+        \    const native = typeof i.status === 'string' ? i.status : i.status?.name;\n\
+        \    const status = assigned ? (native === 'In review' ? 'Active · In review\
+        \ · ' : 'Active · ') + (assignees.map(safe).join(', ') || 'assignee unavailable')\n\
+        \      : i.number === 18 ? 'Open · reserved — coordinate first' : 'Open';\n\
+        \    const title = safe(String(i.title || 'Quest').replace(/^Quest:\\s*/i,'').slice(0,240));\n\
+        \    rows.push({n:i.number, dep:dep<0?99:dep, active:assigned,\n      line:'|\
+        \ [#'+i.number+' · '+title+']('+WEB+'/issues/'+i.number+') | '+(DEPARTMENTS[dep]?.[1]||'Other')+'\
+        \ | '+difficulty+' | '+status+' |'});\n  }\n  rows.sort((a,b)=>a.dep-b.dep||a.n-b.n);\n\
+        \  const active = rows.filter(r=>r.active).length;\n  const open = rows.length-active;\n\
+        \  const heading = '### Current quests ('+open+' Open · '+active+' Active)';\n\
+        \  return [heading,'','This table follows the approved quest list automatically.\
+        \ Open means unassigned; Active means assigned (including In review). Both\
+        \ remain open GitHub issues. Open a quest to check its latest status before\
+        \ claiming.','',\n    ...(rows.length ? ['| Quest | Department | Difficulty\
+        \ | Status |','| --- | --- | --- | --- |',...rows.map(r=>r.line)] : ['No open\
+        \ quests at the moment.'])\n  ].join('\\n');\n}\nfunction replaceBoard(body,\
+        \ rendered) {\n  if(typeof body !== 'string') throw new Error('Missing discussion\
+        \ body.');\n  const hits = marker => body.split(marker).length - 1;\n  if\
+        \ (hits(BEGIN)===1 && hits(END)===1) {\n    const start = body.indexOf(BEGIN),\
+        \ end = body.indexOf(END);\n    if (start >= end) throw new Error('Quest table\
+        \ markers out of order.');\n    return body.slice(0,start+BEGIN.length)+'\\\
+        n'+rendered+'\\n'+body.slice(end);\n  }\n  if (hits(BEGIN)||hits(END)) throw\
+        \ new Error('Ambiguous or incomplete quest table markers.');\n  const oldHeading\
+        \ = '### Starter quests\\n';\n  const oldFooter = 'This is the starting selection,\
+        \ not the full or live list. Check the Quest Board link or the department\\\
+        's sub-issues for new quests and current progress.';\n  if(hits(oldHeading)!==1\
+        \ || hits(oldFooter)!==1) throw new Error('Expected original quest section\
+        \ not found. Refusing to overwrite discussion.');\n  const start=body.indexOf(oldHeading),\
+        \ end=body.indexOf(oldFooter);\n  if(start>=end) throw new Error('Invalid\
+        \ quest section boundaries.');\n  return body.slice(0,start)+BEGIN+'\\n'+rendered+'\\\
+        n'+END+body.slice(end+oldFooter.length);\n}\nasync function sync() {\n  if(process.env.GITHUB_REPOSITORY!==REPO)\
+        \ throw new Error('Unexpected repository.');\n  const token=process.env.GH_TOKEN;\n\
+        \  if(!token) throw new Error('Missing ephemeral workflow token.');\n  const\
+        \ request=async (path,method='GET',payload) => {\n    const res=await fetch('https://api.github.com'+path,{method,redirect:'error',\n\
+        \      headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Content-Type':'application/json','User-Agent':'Lexicat-Guild-Hall-Sync','X-GitHub-Api-Version':'2026-03-10'},\n\
+        \      ...(payload===undefined?{}:{body:JSON.stringify(payload)}),signal:AbortSignal.timeout(20000)});\n\
+        \    if(!res.ok) throw new Error('GitHub API returned '+res.status);\n   \
+        \ const data=await res.json();\n    if(data.errors?.length) throw new Error('GitHub\
+        \ GraphQL rejected the operation: '+String(data.errors[0].message).slice(0,200));\n\
+        \    return data;\n  };\n  const issues=[];\n  for(let page=1;page<=100;page++){\n\
+        \    const list=await request('/repos/'+REPO+'/issues?state=open&labels=guild-quest&per_page=100&sort=created&direction=asc&page='+page);\n\
+        \    if(!Array.isArray(list)) throw new Error('Unexpected issues API result.');\n\
+        \    issues.push(...list);\n    if(list.length<100) break;\n    if(page===100)\
+        \ throw new Error('Pagination limit; refusing to publish incomplete board.');\n\
+        \  }\n  const rendered=renderBoard(issues);\n  const query='query {repository(owner:\"\
+        Shichen-Ding\",name:\"lexicat\"){discussion(number:14){id body viewerCanUpdate}}}';\n\
+        \  const d=(await request('/graphql','POST',{query})).data?.repository?.discussion;\n\
+        \  if(d?.id!=='D_kwDOWDvoq84AspqH') throw new Error('Unexpected discussion\
+        \ ID.');\n  if(!d.viewerCanUpdate) throw new Error('Workflow token cannot\
+        \ update the Guild Hall discussion.');\n  const body=replaceBoard(d.body,rendered);\n\
+        \  if(body===d.body){console.log('Quest table already up to date.');return;}\n\
+        \  const mutation='mutation($id:ID!,$body:String!){updateDiscussion(input:{discussionId:$id,body:$body}){discussion{id\
+        \ body}}}';\n  const result=(await request('/graphql','POST',{query:mutation,variables:{id:d.id,body}})).data?.updateDiscussion?.discussion;\n\
+        \  if(result?.id!==d.id || result?.body!==body) throw new Error('Unable to\
+        \ verify Guild Hall update.');\n  console.log('Guild Hall quest table updated.');\n\
+        }\nsync().catch(e=>{console.error(e.message);process.exitCode=1;});\nNODE"
