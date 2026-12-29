@@ -1,0 +1,272 @@
+name: Lexicat Guild PR QA
+'on':
+  pull_request_target:
+    types:
+      - labeled
+      - synchronize
+      - ready_for_review
+      - reopened
+
+# This workflow uses the Actions token only for PR metadata. All issue writes
+# use the installation token of the existing issues-only Guild Keeper app.
+permissions:
+  pull-requests: read
+
+jobs:
+  qa:
+    if: >-
+      github.repository == 'Shichen-Ding/lexicat' &&
+      vars.GUILD_APP_ID != '' &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'qa-needed' && github.event.sender.type == 'User') ||
+      ((github.event.action == 'synchronize' || github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
+       contains(github.event.pull_request.labels.*.name, 'qa-needed'))) &&
+      github.event.pull_request.state == 'open' &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: lexicat-guild-global-queue
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Validate PR metadata event
+        id: gate
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const e = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const labeled = e.action === 'labeled' && e.label?.name === 'qa-needed' &&
+            e.sender?.type === 'User' && e.sender?.login?.toLowerCase() === process.env.GITHUB_ACTOR?.toLowerCase();
+          const update = ['synchronize','ready_for_review','reopened'].includes(e.action) &&
+            e.pull_request?.labels?.some(l=>l.name==='qa-needed');
+          if (process.env.GITHUB_EVENT_NAME === 'pull_request_target' &&
+              e.repository?.full_name?.toLowerCase() === 'shichen-ding/lexicat' &&
+              Number.isSafeInteger(e.number) && e.number > 0 && e.pull_request?.number === e.number &&
+              e.pull_request?.state==='open' && e.pull_request?.draft===false && (labeled || update)) {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT,'run=yes\n');
+          }
+          NODE
+      - name: Authenticate as Guild Keeper
+        id: app-token
+        if: steps.gate.outputs.run == 'yes'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          app-id: ${{ vars.GUILD_APP_ID }}
+          private-key: ${{ secrets.GUILD_APP_PRIVATE_KEY }}
+          owner: Shichen-Ding
+          repositories: lexicat
+          permission-issues: write
+      - name: Create or refresh QA quest
+        if: steps.gate.outputs.run == 'yes'
+        env:
+          GUILD_TOKEN: ${{ steps.app-token.outputs.token }}
+          GUILD_APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          PR_READ_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const handleQA = async function handleQA(event, ctx, prRequest, issueRequest) {
+            const full = 'Shichen-Ding/lexicat';
+            const base = '/repos/' + full;
+            const web = 'https://github.com/' + full;
+            const n = event.number;
+            const action = event.action;
+            const botLogin = typeof ctx.appSlug === 'string' && /^[a-z0-9-]+$/i.test(ctx.appSlug) ? (ctx.appSlug+'[bot]').toLowerCase() : null;
+            const isBot = user => botLogin && user?.type === 'Bot' && user?.login?.toLowerCase() === botLogin;
+            const labels = x => (x.labels || []).map(l=>typeof l==='string'?l:l.name);
+            const validLogin = login => typeof login === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\[bot\])?$/.test(login) && !login.includes('--');
+            const validID = id => Number.isSafeInteger(id) && id>0;
+            const validSha = sha => typeof sha === 'string' && /^[a-f0-9]{40}$/i.test(sha);
+            const markers = (text,prefix) => typeof text==='string' ? text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s.startsWith(prefix)) : [];
+            const source = '<!-- guild-qa-pr:' + n + ' -->';
+            const labelName = 'guild-qa-review';
+            const requiredLabels = ['guild-quest','testing & quality assurance',labelName];
+            const categoryLabels = ['development','design & illustration','language & documentation','testing & quality assurance'];
+            const get = async number => (await issueRequest('GET',base+'/issues/'+number)).data;
+            const paginate = async (path,query) => {
+              const all=[];
+              for (let page=1;page<=1000;page++) {
+                const r=await issueRequest('GET',path+'?'+query+'&per_page=100&page='+page);
+                if (!Array.isArray(r.data)) throw Error('Unverified paginated response.');
+                all.push(...r.data);
+                if (r.data.length<100) return all;
+              }
+              throw Error('Pagination limit exceeded.');
+            };
+            const hasSource = x => markers(x.body,'<!-- guild-qa-pr:').includes(source);
+            const parentValid = p => p?.number===12 && p.repository_url?.toLowerCase()===('https://api.github.com'+base).toLowerCase();
+          
+            if (ctx.eventName !== 'pull_request_target' || event.repository?.full_name?.toLowerCase() !== full.toLowerCase() ||
+                !validID(n) || event.pull_request?.number !== n || !['labeled','synchronize','ready_for_review','reopened'].includes(action) ||
+                !botLogin) return {ok:false,message:'Invalid or unverified PR event. No changes made.'};
+            if (action==='labeled' && event.label?.name!=='qa-needed') return {ok:true,message:'Unrelated label; no changes made.'};
+          
+            // Read the authoritative current PR through a read-only token. Never consume a PR-supplied script,
+            // diff, title, branch, body, checkout ref or external URL.
+            const pr = (await prRequest('GET',base+'/pulls/'+n)).data;
+            if (pr?.number!==n || !validID(pr.id) || !validLogin(pr.user?.login) || !validID(pr.user?.id) ||
+                !validSha(pr.head?.sha) || pr.base?.repo?.full_name?.toLowerCase()!==full.toLowerCase())
+              throw Error('Unverified PR metadata.');
+            if (pr.state!=='open' || pr.draft!==false || !labels(pr).includes('qa-needed'))
+              return {ok:true,message:'PR is not a ready open labeled review candidate; no changes made.'};
+          
+            let mayCreate = false;
+            if (action==='labeled') {
+              const sender = event.sender;
+              if (sender?.type!=='User' || !validLogin(sender.login) || sender.login.toLowerCase()!==ctx.actor?.toLowerCase())
+                return {ok:false,message:'Unverified label-event actor; no changes made.'};
+              mayCreate = sender.login.toLowerCase()===event.repository.owner?.login?.toLowerCase();
+              if (!mayCreate) {
+                const role=await issueRequest('GET',base+'/collaborators/'+encodeURIComponent(sender.login)+'/permission',undefined,[403,404]);
+                mayCreate = role.status===200 && (role.data?.permission==='admin' || ['admin','maintain'].includes(role.data?.role_name));
+              }
+              if (!mayCreate) return {ok:false,message:'Label not applied by an authorized owner, administrator or maintainer; no changes made.'};
+            }
+          
+            // The global queue is shared with Guild Keeper, and state=all preserves uniqueness even after completion.
+            const labeled = await paginate(base+'/issues','state=all&labels='+labelName);
+            let matches=labeled.filter(x=>!x.pull_request&&hasSource(x));
+            if (matches.some(x=>!isBot(x.user))) return {ok:false,message:'A labeled QA record has an unverified author. Review manually; no duplicate created.'};
+            if (!matches.length) {
+              // Recover after partial creation/label failure. Ignore untrusted markers pasted into unlabeled human issues.
+              const every=await paginate(base+'/issues','state=all');
+              matches=every.filter(x=>!x.pull_request&&isBot(x.user)&&hasSource(x));
+            }
+            if (matches.length>1) return {ok:false,message:'Multiple trusted QA records exist for this PR. Review the duplicates manually; no issue was created.'};
+            let quest=matches[0];
+            if (!quest) {
+              // A synchronize/ready event must never create a quest; only a maintainer's valid label event can.
+              if (!mayCreate) return {ok:true,message:'No approved QA quest exists. A maintainer must apply the QA label while the PR is ready.'};
+              const hub=await get(12);
+              if (hub.number!==12 || hub.state!=='open' || hub.pull_request)
+                return {ok:false,message:'The QA department parent is unavailable; no quest was created.'};
+              const sha=pr.head.sha.toLowerCase();
+              const author=pr.user.login;
+              const body=[
+                source,
+                '<!-- guild-qa-author:'+pr.user.id+':'+author+' -->',
+                '',
+                '## QA quest',
+                'Review [pull request #'+n+']('+web+'/pull/'+n+') independently before it is merged.',
+                '- PR author at quest creation: `'+author+'` (immutable GitHub user ID `'+pr.user.id+'`). The PR author cannot claim this QA quest.',
+                '- PR head at quest creation: `'+sha+'`. Check the latest Guild Keeper current-head notice and the PR before testing; older evidence does not validate a newer head.',
+                '',
+                '## Test safely',
+                '- [ ] Inspect the PR diff and build scripts before running contributor code. Use a disposable VM or isolated checkout and clean test profile without credentials; never use a personal Wordbook, real sync account, tokens, API keys or other sensitive files. Do not install over the existing app or start real sync.',
+                '- [ ] In that isolated checkout, use `gh pr checkout '+n+'` and verify `git rev-parse HEAD` equals the current head SHA in the PR and latest Guild notice.',
+                '- [ ] Follow the [README build guide]('+web+'#build). For Arch/Omarchy, the documented local build is `bin/build` → `build/lexicon`; `bin/test` runs offscreen tests. Inspect any changed scripts first. Test the changed behavior and report platform, app version/build, exact tested SHA, steps, expected versus actual results, regressions or blockers, and relevant tests.',
+                '- [ ] For visual or interaction changes, attach a screenshot or short recording where meaningful. For linguistic or performance changes, provide reproducible evidence.',
+                '- [ ] Attach the QA report and evidence to the original [PR #'+n+']('+web+'/pull/'+n+'), referencing this QA quest. Cross-link your findings here. If there is a legitimate separate QA PR or test report, include evidence there and link both the original PR and this QA quest. Do not open trivial PRs solely for points.',
+                '- [ ] If the PR changes after testing, retest the new SHA; do not present stale evidence as current.',
+                '',
+                '### Decoration QA evidence (only when the PR adds or changes decorations)',
+                '- [ ] Provide a screenshot of the object placed in its intended room, shelf, floor or wall/hanging position.',
+                '- [ ] Provide screenshots of the Collection entry in **both locked and unlocked states**; verify its unlock condition and designer GitHub credit in the object description.',
+                '- [ ] For interactive or animated decorations, attach a GIF/short recording or sequential screenshots showing each relevant interaction/animation state, including transitions where relevant.',
+                '- [ ] Check the intended SVG/art, placement, scaling, theme/contrast and visual alignment as applicable. Record any mismatches and test the stated unlock and interaction behavior.',
+                '',
+                'The assigned tester does not merge the PR or close the original work on behalf of this bot. Maintainers decide what happens after review. No event eligibility is inferred.',
+                '',
+                '[Guild Hall]('+web+'/discussions/14) · Testing & Quality Assurance #12'
+              ].join('\n');
+              quest=(await issueRequest('POST',base+'/issues',{title:'Quest: QA review PR #'+n,body,labels:requiredLabels})).data;
+            }
+            if (!validID(quest?.number) || quest.number===n || !validID(quest.id)) throw Error('Unverified QA issue.');
+            const path=base+'/issues/'+quest.number;
+            quest=await get(quest.number);
+            const srcMarkers=markers(quest.body,'<!-- guild-qa-pr:');
+            const authMarkers=markers(quest.body,'<!-- guild-qa-author:');
+            const authorMatch=authMarkers.length===1 && authMarkers[0].match(/^<!-- guild-qa-author:([1-9]\d*):([A-Za-z0-9-]+(?:\[bot\])?) -->$/);
+            if (quest.pull_request || !isBot(quest.user) || srcMarkers.length!==1 || srcMarkers[0]!==source ||
+                !authorMatch || !validLogin(authorMatch[2]) || Number(authorMatch[1])!==pr.user.id)
+              return {ok:false,message:'QA quest identity or PR-author marker does not match the current PR. Review manually; no duplicate created.'};
+            // Do not rewrite user edits or remove unrelated labels; repair only missing managed labels on our verified record.
+            const foundLabels=labels(quest);
+            if (foundLabels.includes('guild-proposal') || categoryLabels.some(l=>l!=='testing & quality assurance' && foundLabels.includes(l)))
+              return {ok:false,message:'QA quest has conflicting labels; a maintainer should review it before use.'};
+            const missing=requiredLabels.filter(l=>!foundLabels.includes(l));
+            if (missing.length) {
+              await issueRequest('POST',path+'/labels',{labels:missing});
+              quest=await get(quest.number);
+              if (!requiredLabels.every(l=>labels(quest).includes(l)))
+                return {ok:false,message:'QA quest exists but managed labels could not be verified. No duplicate created.'};
+            }
+            const p=await issueRequest('GET',path+'/parent',undefined,[404]);
+            if (p.status!==404&&!parentValid(p.data))
+              return {ok:false,message:'QA quest has an unexpected parent. Review manually; existing parent unchanged.'};
+            if (p.status===404) {
+              const hub=await get(12);
+              if (hub.number!==12 || hub.state!=='open'||hub.pull_request)
+                return {ok:false,message:'QA quest exists but department parent is unavailable; no duplicate created.'};
+              await issueRequest('POST',base+'/issues/12/sub_issues',{sub_issue_id:quest.id,replace_parent:false});
+            }
+            const verified=await issueRequest('GET',path+'/parent',undefined,[404]);
+            if (verified.status!==200||!parentValid(verified.data))
+              return {ok:false,message:'QA quest exists but parent linkage could not be verified; no duplicate created.'};
+          
+            // Keep current-head changes in bot-owned notices, never modify a user-edited issue or report.
+            // Re-read current PR metadata in case it changed while the issue was being created.
+            const current=(await prRequest('GET',base+'/pulls/'+n)).data;
+            if (current.number!==n || !validSha(current.head?.sha) || current.user?.id!==pr.user.id)
+              throw Error('Could not verify current PR head.');
+            const head=current.head.sha.toLowerCase();
+            if (current.state!=='open'||current.draft!==false||!labels(current).includes('qa-needed'))
+              return {ok:true,message:'QA quest linked; PR changed readiness or label before the current-head notice. No issue was closed or merged.',issue:quest.number};
+            const notices=await paginate(path+'/comments','sort=created&direction=asc');
+            const previous=notices.filter(c=>isBot(c.user)).map(c=>{
+              const m=markers(c.body,'<!-- guild-qa-head:');
+              const exact=m.length===1&&m[0].match(/^<!-- guild-qa-head:([1-9]\d*):([a-f0-9]{40}) -->$/);
+              return exact&&Number(exact[1])===n&&validID(c.id)?{id:c.id,sha:exact[2]}:null;
+            }).filter(Boolean).sort((a,b)=>b.id-a.id)[0];
+            if (previous?.sha!==head) {
+              await issueRequest('POST',path+'/comments',{body:[
+                '<!-- guild-qa-head:'+n+':'+head+' -->',
+                '🐈 **Guild Keeper — current QA head**',
+                '',
+                'Test [PR #'+n+']('+web+'/pull/'+n+') at commit `'+head+'`.',
+                previous ? 'The PR head changed. Earlier QA results for a different SHA are stale; retest and report the exact new SHA.' : 'Record this exact SHA in QA evidence. Before testing, verify the current PR head has not changed.',
+                quest.state==='closed'?'This QA quest is closed; a maintainer should decide whether to reopen it for new testing.':'',
+                'This notice does not approve, merge, close or reopen any PR or quest.'
+              ].filter(x=>x!=='').join('\n')});
+            }
+            return {ok:true,message:'Verified one QA quest (#'+quest.number+') linked to Testing & QA #12 for PR #'+n+'.',issue:quest.number};
+          };
+          
+          const fs = require('node:fs');
+          const e = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const base = '/repos/Shichen-Ding/lexicat/';
+          async function call(token,method,path,data,allow=[]) {
+            if (!token) throw Error('Required token unavailable.');
+            const r=await fetch('https://api.github.com'+path,{
+              method,redirect:'error',headers:{
+                Accept:'application/vnd.github+json',Authorization:'Bearer '+token,
+                'X-GitHub-Api-Version':'2026-03-10','Content-Type':'application/json','User-Agent':'Lexicat-Guild-QA'
+              },
+              ...(data===undefined?{}:{body:JSON.stringify(data)}),signal:AbortSignal.timeout(20000)
+            });
+            if (!r.ok&&!allow.includes(r.status)) throw Error(method+' GitHub API returned '+r.status);
+            let result=null;
+            if (r.status!==204) { const body=await r.text(); if (body) result=JSON.parse(body); }
+            return {status:r.status,data:result};
+          }
+          async function prRead(method,path,data,allow=[]) {
+            if (method!=='GET'||path!==base+'pulls/'+e.number||data!==undefined) throw Error('Blocked non-metadata PR request.');
+            return call(process.env.PR_READ_TOKEN,method,path,data,allow);
+          }
+          async function issues(method,path,data,allow=[]) {
+            if (!['GET','POST'].includes(method)||(!path.startsWith(base+'issues')&&!(method==='GET'&&path.startsWith(base+'collaborators/')&&path.endsWith('/permission'))))
+              throw Error('Blocked non-issue App request.');
+            return call(process.env.GUILD_TOKEN,method,path,data,allow);
+          }
+          async function run() {
+            try {
+              const result=await handleQA(e,{eventName:process.env.GITHUB_EVENT_NAME,actor:process.env.GITHUB_ACTOR,appSlug:process.env.GUILD_APP_SLUG},prRead,issues);
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild QA result\n\n'+result.message+'\n');
+              if (!result.ok) process.exitCode=1;
+            } catch (err) {
+              console.error('Guild QA did not finish: '+(err?.message||'unknown failure'));
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Guild QA result\n\nThe QA operation could not be verified. No PR was merged or closed. A maintainer may retry after checking the existing record.\n');
+              process.exitCode=1;
+            }
+          }
+          run();
+          NODE

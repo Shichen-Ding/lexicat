@@ -16,7 +16,8 @@ name: Lexicat Guild Keeper
         description: Contributor GitHub username (with or without @)
         required: true
         type: string
-permissions: {}
+permissions:
+  pull-requests: read
 jobs:
   respond:
     if: "github.repository == 'Shichen-Ding/lexicat' && !github.event.issue.pull_request\
@@ -72,6 +73,7 @@ jobs:
       env:
         GUILD_TOKEN: ${{ steps.app-token.outputs.token }}
         GUILD_APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        PR_READ_TOKEN: ${{ github.token }}
       run: "node <<'NODE'\nconst handle = async function handle(event, request, appSlug,\
         \ context = {}, report = async () => {}) {\n  const fullRepo = 'Shichen-Ding/lexicat';\n\
         \  const base = '/repos/' + fullRepo;\n  const web = 'https://github.com/'\
@@ -188,6 +190,50 @@ jobs:
         \ data.');\n      if (p.status === 200 && sameParent(p.data, dept[kinds[0]]))\
         \ return item.number;\n    }\n    return null;\n  };\n  const questLink =\
         \ number => '[quest #' + number + '](' + web + '/issues/' + number + ')';\n\
+        \  // QA quests are created by the trusted App, not by contributor-controlled\
+        \ input.\n  // Validate the stable source/author markers against the current\
+        \ PR, and compare\n  // the assignee's immutable GitHub user ID (not just\
+        \ a mutable username).\n  const qaIdentityCache = new Map();\n  const qaEligibility\
+        \ = async (quest, login) => {\n    const lines = typeof quest.body==='string'\
+        \ ? quest.body.split(/\\r?\\n/).map(line=>line.trim()) : [];\n    const sources\
+        \ = lines.filter(line=>line.startsWith('<!-- guild-qa-pr:'));\n    const authors\
+        \ = lines.filter(line=>line.startsWith('<!-- guild-qa-author:'));\n    const\
+        \ marked = labels(quest).includes('guild-qa-review') ||\n      (isOurBot(quest.user)\
+        \ && (sources.length || authors.length || /^Quest: QA review PR #/.test(quest.title||'')));\n\
+        \    if (!marked) return null;\n    if (!isOurBot(quest.user) || !labels(quest).includes('guild-qa-review')\
+        \ ||\n        department(quest).length!==1 || department(quest)[0]!=='testing\
+        \ & quality assurance' ||\n        sources.length!==1 || authors.length!==1)\
+        \ {\n      return 'I cannot verify the trusted QA quest markers and labels.\
+        \ No QA assignment is allowed until a maintainer checks this issue.';\n  \
+        \  }\n    const source = sources[0].match(/^<!-- guild-qa-pr:([1-9]\\d*) -->$/);\n\
+        \    const author = authors[0].match(/^<!-- guild-qa-author:([1-9]\\d*):([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\\\
+        [bot\\])?) -->$/);\n    const prNumber = source ? Number(source[1]) : null;\n\
+        \    const authorID = author ? Number(author[1]) : null;\n    if (!source\
+        \ || !author || author[2].includes('--') || !Number.isSafeInteger(prNumber)\
+        \ ||\n        !Number.isSafeInteger(authorID) || prNumber===quest.number)\
+        \ {\n      return 'I cannot verify the QA source or PR-author identity. A\
+        \ maintainer must review the record before assigning this quest.';\n    }\n\
+        \    try {\n      // The request wrapper uses a distinct read-only Actions\
+        \ token for this route.\n      const current = await request('GET',base+'/pulls/'+prNumber,undefined,[404]);\n\
+        \      const pr = current.data;\n      if (current.status!==200 || pr?.number!==prNumber\
+        \ || pr.base?.repo?.full_name?.toLowerCase()!==fullRepo.toLowerCase() ||\n\
+        \          !Number.isSafeInteger(pr.user?.id) || pr.user.id!==authorID) {\n\
+        \        return 'The QA source or PR-author identity could not be verified\
+        \ against GitHub. A maintainer must review the record.';\n      }\n      if\
+        \ (pr.state!=='open' || pr.draft!==false || !Array.isArray(pr.labels) || !labels(pr).includes('qa-needed'))\n\
+        \        return 'The source PR is not a ready, open PR with the QA label.\
+        \ Please wait for a maintainer to review it; no new QA assignment is allowed.';\n\
+        \      const key=login.toLowerCase();\n      if (!qaIdentityCache.has(key))\
+        \ {\n        const target = await request('GET','/users/'+encodeURIComponent(login),undefined,[404]);\n\
+        \        if (target.status!==200 || target.data?.type!=='User' || target.data?.login?.toLowerCase()!==key\
+        \ ||\n            !Number.isSafeInteger(target.data?.id) || target.data.id<=0)\n\
+        \          return 'I cannot verify the intended QA reviewer’s GitHub user\
+        \ ID. No QA assignment is allowed.';\n        qaIdentityCache.set(key,target.data.id);\n\
+        \      }\n      if (qaIdentityCache.get(key)===authorID)\n        return 'The\
+        \ PR author cannot claim or be assigned to review their own PR. This QA quest\
+        \ requires an independent tester.';\n      return null;\n    } catch (_) {\n\
+        \      return 'I could not verify the QA source PR or reviewer identity. No\
+        \ new QA assignment is allowed until GitHub can be checked.';\n    }\n  };\n\
         \  // If a concurrent manual GitHub assignment or unverifiable post-check\
         \ breaks the rule,\n  // remove only the just-created assignment, not anyone's\
         \ pre-existing work.\n  const rollbackNewAssignment = async (login, reason)\
@@ -240,7 +286,9 @@ jobs:
         \ command alone as a new issue comment.\\n\\n' +\n      '- `/claim` — claim\
         \ an available, approved quest and start working. One active quest at a time\
         \ per contributor. Finish it or release it before claiming another.\\n' +\n\
-        \      '- `/unclaim` — release your own assigned quest.\\n' +\n      '- `/quests`\
+        \      '- `/unclaim` — release your own assigned quest.\\n' +\n      'QA quests\
+        \ require an independent tester and a ready, open PR with the QA label; PR\
+        \ authors cannot test their own PR as assigned QA.\\n' +\n      '- `/quests`\
         \ — discover available quests and your assignments.\\n' +\n      '- `/feedback`\
         \ — suggest improvements to the Guild Keeper.\\n' +\n      '- `/help` — see\
         \ this list.\\n' +\n      '- `/review` — acknowledge an existing pending Guild\
@@ -400,24 +448,25 @@ jobs:
         \ && event.comment?.author_association === 'OWNER'))\n        return reply('Only\
         \ the repository owner may assign a quest through an issue comment. No changes\
         \ were made.');\n      const target = byMaintainer ? assignTarget : actor;\n\
-        \      const targetLower = target.toLowerCase();\n      const assigned = owners(i);\n\
-        \      if (assigned.includes(targetLower))\n        return reply(byMaintainer\
-        \ ? 'This quest is already assigned to \\x60' + target + '\\x60. No assignment\
-        \ was changed.' : 'This quest is already assigned to you. Happy adventuring!',\
-        \ true);\n      if (assigned.length)\n        return reply('This quest is\
-        \ already claimed. I will not replace its existing assignee. Please coordinate\
-        \ or [choose another quest](' + available + ').');\n      if (n === 18 &&\
-        \ targetLower !== 'brianundi735-cloud')\n        return reply('This quest\
-        \ is reserved for an existing volunteer. Please preserve that reservation\
-        \ and [find another quest](' + available + ').');\n      // Before changing\
-        \ anything, verify the contributor has no other open approved quest.\n   \
-        \   // API failures abort safely; no assignment is created when the check\
-        \ is inconclusive.\n      let existingQuest;\n      try {\n        existingQuest\
-        \ = await otherActiveQuest(target);\n      } catch (_) {\n        return reply('I\
-        \ could not verify the contributor’s other active quests. No assignment was\
-        \ made. Please try again later or ask a maintainer.');\n      }\n      if\
-        \ (existingQuest !== null)\n        return reply('One active quest at a time:\
-        \ \\x60' + target + '\\x60 is already assigned to ' + questLink(existingQuest)\
+        \      const targetLower = target.toLowerCase();\n      const initialQA =\
+        \ await qaEligibility(i,target);\n      if (initialQA) return reply(initialQA);\n\
+        \      const assigned = owners(i);\n      if (assigned.includes(targetLower))\n\
+        \        return reply(byMaintainer ? 'This quest is already assigned to \\\
+        x60' + target + '\\x60. No assignment was changed.' : 'This quest is already\
+        \ assigned to you. Happy adventuring!', true);\n      if (assigned.length)\n\
+        \        return reply('This quest is already claimed. I will not replace its\
+        \ existing assignee. Please coordinate or [choose another quest](' + available\
+        \ + ').');\n      if (n === 18 && targetLower !== 'brianundi735-cloud')\n\
+        \        return reply('This quest is reserved for an existing volunteer. Please\
+        \ preserve that reservation and [find another quest](' + available + ').');\n\
+        \      // Before changing anything, verify the contributor has no other open\
+        \ approved quest.\n      // API failures abort safely; no assignment is created\
+        \ when the check is inconclusive.\n      let existingQuest;\n      try {\n\
+        \        existingQuest = await otherActiveQuest(target);\n      } catch (_)\
+        \ {\n        return reply('I could not verify the contributor’s other active\
+        \ quests. No assignment was made. Please try again later or ask a maintainer.');\n\
+        \      }\n      if (existingQuest !== null)\n        return reply('One active\
+        \ quest at a time: \\x60' + target + '\\x60 is already assigned to ' + questLink(existingQuest)\
         \ + '. Please finish that quest or release it before taking another.');\n\
         \      // Add, never replace, assignees. GitHub's eligibility rules apply\
         \ equally to a\n      // maintainer assignment and a self-claim. Never bypass\
@@ -434,10 +483,12 @@ jobs:
         \ ||\n          department(fresh).length !== 1 || !sameParent(await parent(),\
         \ dept[department(fresh)[0]]))\n        return reply('The quest is no longer\
         \ available. Please refresh the issue or choose another one.');\n      const\
-        \ change = await request('POST', issuePath + '/assignees', {assignees:[target]},\
-        \ [403,404,422]);\n      const after = await get();\n      if (!owners(after).includes(targetLower))\
-        \ {\n        if (byMaintainer)\n          return reply('GitHub did not confirm\
-        \ that \\x60' + target + '\\x60 was assigned. No assignment to that contributor\
+        \ freshQA = await qaEligibility(fresh,target);\n      if (freshQA) return\
+        \ reply(freshQA);\n      const change = await request('POST', issuePath +\
+        \ '/assignees', {assignees:[target]}, [403,404,422]);\n      const after =\
+        \ await get();\n      if (!owners(after).includes(targetLower)) {\n      \
+        \  if (byMaintainer)\n          return reply('GitHub did not confirm that\
+        \ \\x60' + target + '\\x60 was assigned. No assignment to that contributor\
         \ was verified. Please check GitHub eligibility and the current issue before\
         \ retrying.');\n        return reply('GitHub did not confirm the assignment.\
         \ Please ask a maintainer before starting.');\n      }\n      if (change.status\
@@ -458,8 +509,12 @@ jobs:
         \ verify the one-active-quest rule after assignment.');\n      }\n      if\
         \ (afterConflict !== null)\n        return rollbackNewAssignment(target, 'One\
         \ active quest at a time: the contributor was also assigned to ' + questLink(afterConflict)\
-        \ + ' while I was assigning this quest.');\n      const status = await resolveStatus('In\
-        \ progress');\n      const verifiedLogin = after.assignees.find(x=>x.login.toLowerCase()===targetLower).login;\n\
+        \ + ' while I was assigning this quest.');\n      let finalQA;\n      try\
+        \ { finalQA = await qaEligibility(await get(),target); }\n      catch (_)\
+        \ { return rollbackNewAssignment(target,'I could not recheck the issue and\
+        \ QA source after assignment.'); }\n      if (finalQA) return rollbackNewAssignment(target,finalQA);\n\
+        \      const status = await resolveStatus('In progress');\n      const verifiedLogin\
+        \ = after.assignees.find(x=>x.login.toLowerCase()===targetLower).login;\n\
         \      return reply((byMaintainer ? 'Quest assigned to @' : 'Quest claimed\
         \ by @') + verifiedLogin + '! ' + status + ' Please link your PR to this quest\
         \ when you are ready. Good luck!', true);\n    }\n\n    if (!owners(i).includes(mine))\
@@ -479,12 +534,15 @@ jobs:
         \ to post failure notice.'); }\n    throw new Error('Guild command failed;\
         \ inspect the preceding API status.');\n  }\n};\n\nconst fs = require('node:fs');\n\
         const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));\n\
-        const token = process.env.GUILD_TOKEN;\nasync function request(method,path,data,allow=[])\
-        \ {\n  if (!token || (!path.startsWith('/repos/Shichen-Ding/lexicat/') &&\
-        \ !(method==='GET' && /^\\/users\\/[A-Za-z0-9-]{1,39}$/.test(path)))) throw\
-        \ new Error('Unsafe API request blocked.');\n  const r = await fetch('https://api.github.com'+path,\
+        const token = process.env.GUILD_TOKEN;\nconst prReadToken = process.env.PR_READ_TOKEN;\n\
+        async function request(method,path,data,allow=[]) {\n  if (!token || (!path.startsWith('/repos/Shichen-Ding/lexicat/')\
+        \ && !(method==='GET' && /^\\/users\\/[A-Za-z0-9-]{1,39}$/.test(path)))) throw\
+        \ new Error('Unsafe API request blocked.');\n  let auth = token;\n  if (path.startsWith('/repos/Shichen-Ding/lexicat/pulls'))\
+        \ {\n    if (method!=='GET' || data!==undefined || !/^\\/repos\\/Shichen-Ding\\\
+        /lexicat\\/pulls\\/[1-9]\\d*$/.test(path) || !prReadToken) throw new Error('Non-metadata\
+        \ PR request blocked.');\n    auth=prReadToken;\n  }\n  const r = await fetch('https://api.github.com'+path,\
         \ {\n    method, redirect:'error',\n    headers:{\n      'Accept':'application/vnd.github+json',\n\
-        \      'Authorization':'Bearer '+token,\n      'X-GitHub-Api-Version':'2026-03-10',\n\
+        \      'Authorization':'Bearer '+auth,\n      'X-GitHub-Api-Version':'2026-03-10',\n\
         \      'Content-Type':'application/json',\n      'User-Agent':'Lexicat-Guild-Keeper'\n\
         \    },\n    ...(data===undefined?{}:{body:JSON.stringify(data)}),\n    signal:AbortSignal.timeout(20000)\n\
         \  });\n  if (!r.ok && !allow.includes(r.status)) throw new Error(method+'\
