@@ -1,410 +1,444 @@
 name: Lexicat Guild Keeper
-"on":
+'on':
   issue_comment:
-    types: [created]
+    types:
+    - created
   issues:
-    types: [opened]
-
-# The default Actions token is intentionally powerless.
+    types:
+    - opened
+  workflow_dispatch:
+    inputs:
+      quest:
+        description: Approved quest issue number (e.g. 18)
+        required: true
+        type: string
+      username:
+        description: Contributor GitHub username (with or without @)
+        required: true
+        type: string
 permissions: {}
-
 jobs:
   respond:
-    if: >-
-      github.repository == 'Shichen-Ding/lexicat' &&
-      !github.event.issue.pull_request &&
-      ((github.event_name == 'issue_comment' && github.event.comment.user.type == 'User' && contains(github.event.comment.body, '/')) ||
-       (github.event_name == 'issues' && github.event.issue.user.type == 'User' && contains(github.event.issue.labels.*.name, 'guild-proposal'))) &&
-      vars.GUILD_APP_ID != ''
+    if: "github.repository == 'Shichen-Ding/lexicat' && !github.event.issue.pull_request\
+      \ && ((github.event_name == 'issue_comment' && github.event.comment.user.type\
+      \ == 'User' && contains(github.event.comment.body, '/')) ||\n (github.event_name\
+      \ == 'issues' && github.event.issue.user.type == 'User' && contains(github.event.issue.labels.*.name,\
+      \ 'guild-proposal')) ||\n (github.event_name == 'workflow_dispatch' && github.event.sender.type\
+      \ == 'User' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))\
+      \ &&\nvars.GUILD_APP_ID != ''"
     runs-on: ubuntu-latest
     timeout-minutes: 3
     concurrency:
-      group: lexicat-guild-issue-${{ github.event.issue.number }}
+      group: lexicat-guild-issue-${{ github.event.issue.number || inputs.quest }}
       queue: max
       cancel-in-progress: false
     steps:
-      - name: Check exact command
-        id: gate
-        run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const e = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-          const commands = ['/claim','/unclaim','/help','/quests','/feedback','/approve','/review','/approve-design'];
-          const command = process.env.GITHUB_EVENT_NAME === 'issue_comment' && e.action === 'created' &&
-            e.comment?.user?.type === 'User' && commands.includes(e.comment?.body?.trim());
-          const opened = process.env.GITHUB_EVENT_NAME === 'issues' && e.action === 'opened' &&
-            e.issue?.user?.type === 'User' && e.issue?.labels?.some(l=>l.name==='guild-proposal');
-          if ((command || opened) && !e.issue?.pull_request && process.env.GITHUB_RUN_ATTEMPT === '1') {
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'run=yes\n');
-          }
-          NODE
-      - name: Authenticate as Guild Keeper
-        if: steps.gate.outputs.run == 'yes'
-        id: app-token
-        # Immutable signed v3.5.0 release of GitHub's official action.
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
-        with:
-          app-id: ${{ vars.GUILD_APP_ID }}
-          private-key: ${{ secrets.GUILD_APP_PRIVATE_KEY }}
-          owner: Shichen-Ding
-          repositories: lexicat
-          permission-issues: write
-      - name: Handle command
-        if: steps.gate.outputs.run == 'yes'
-        env:
-          GUILD_TOKEN: ${{ steps.app-token.outputs.token }}
-          GUILD_APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-        run: |
-          node <<'NODE'
-          const handle = async function handle(event, request, appSlug) {
-            const fullRepo = 'Shichen-Ding/lexicat';
-            const base = '/repos/' + fullRepo;
-            const web = 'https://github.com/' + fullRepo;
-            const board = web + '/issues?q=' + encodeURIComponent('is:issue is:open label:guild-quest');
-            const available = web + '/issues?q=' + encodeURIComponent('is:issue is:open label:guild-quest no:assignee');
-            const personal = login => web + '/issues?q=' + encodeURIComponent('is:issue is:open label:guild-quest assignee:' + login);
-            const hall = web + '/discussions/14';
-            const feedback = web + '/discussions/23';
-            const dept = {'design & illustration':10, 'language & documentation':11, 'testing & quality assurance':12, development:13};
-            const fallback = 'guild-in-progress';
-            const opened = event.action === 'opened' && !event.comment;
-            const cmd = opened ? '/review' : event.comment?.body?.trim();
-            const actor = opened ? event.issue?.user?.login : event.comment?.user?.login;
-            const actorType = opened ? event.issue?.user?.type : event.comment?.user?.type;
-            const botLogin = typeof appSlug === 'string' && /^[a-z0-9-]+$/i.test(appSlug) ? (appSlug + '[bot]').toLowerCase() : null;
-            const n = event.issue?.number;
-            if ((!opened && event.action !== 'created') || event.repository?.full_name?.toLowerCase() !== fullRepo.toLowerCase()
-                || event.issue?.pull_request || actorType !== 'User'
-                || !actor || !/^[A-Za-z0-9-]{1,39}$/.test(actor) || !Number.isSafeInteger(n) || n <= 0
-                || !['/claim','/unclaim','/help','/quests','/feedback','/approve','/review','/approve-design'].includes(cmd)) return;
-          
-            const issuePath = base + '/issues/' + n;
-            const commentPath = base + '/issues/comments/' + (event.comment?.id || 0);
-            const get = async () => (await request('GET', issuePath)).data;
-            const labels = i => (i.labels || []).map(x => typeof x === 'string' ? x : x.name);
-            const owners = i => (i.assignees || []).map(x => x.login.toLowerCase());
-            const mine = actor.toLowerCase();
-            const reply = async text => request('POST', issuePath + '/comments', {body:'🐈 **Guild Keeper**\n\n' + text});
-            const pending = 'guild-proposal';
-            const accepted = 'guild-design-accepted';
-            const impl = 'guild-implementation';
-            const isOurBot = u => botLogin && u?.type === 'Bot' && u?.login?.toLowerCase() === botLogin;
-            const linesHave = (body, marker) => typeof body === 'string' && body.split(/\r?\n/).some(l => l.trim() === marker);
-            const paginate = async (path, query) => {
-              const all = [];
-              for (let page=1; page<=1000; page++) {
-                const r = await request('GET', path + '?' + query + '&per_page=100&page=' + page);
-                if (!Array.isArray(r.data)) throw new Error('Invalid paginated GitHub response.');
-                all.push(...r.data);
-                if (r.data.length < 100) return all;
-              }
-              throw new Error('Pagination limit exceeded; manual review required.');
-            };
-            const markedReply = async (marker, text) => {
-              if (!botLogin) throw new Error('Bot identity unavailable for deduplication.');
-              const comments = await paginate(issuePath + '/comments','sort=created&direction=asc');
-              if (comments.some(c => isOurBot(c.user) && linesHave(c.body, marker))) return;
-              await reply(text + '\n\n' + marker);
-            };
-            const hasValidLogin = name => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(name) && !name.includes('--');
-            // Exact issue-form headings outside fenced code. The SVG is only parsed as text.
-            const formFields = body => {
-              const fields = new Map();
-              if (typeof body !== 'string') return fields;
-              let name = null, fence = null;
-              for (const line of body.split(/\r?\n/)) {
-                const matchFence = line.match(/^\s*([\x60~]{3,})(.*)$/);
-                if (matchFence) {
-                  const run = matchFence[1];
-                  if (!fence && [...run].every(c=>c===run[0])) fence = run;
-                  else if (fence && run[0]===fence[0] && run.length>=fence.length && [...run].every(c=>c===run[0]) && !matchFence[2].trim()) fence = null;
-                }
-                const head = !fence && line.match(/^###\s+(.+?)\s*$/);
-                if (head) {
-                  name = head[1].toLowerCase();
-                  if (fields.has(name)) fields.set(name, null);
-                  else fields.set(name, []);
-                } else if (name && fields.get(name)) fields.get(name).push(line);
-              }
-              return new Map([...fields].map(([k,v])=>[k,v===null?null:v.join('\n').trim()]));
-            };
-            const filled = t => typeof t === 'string' && !!t.trim() && t.trim().toLowerCase() !== '_no response_';
-            const decorationTitle = i => typeof i.title === 'string' && /^\[Decoration\](?:\s|$)/i.test(i.title);
-            const hasSubmittedSVG = fields => filled(fields.get('svg — default state')) ||
-              (fields.has('svg — default state') && fields.get('svg — default state') === null);
-            const validSVG = v => {
-              if (!filled(v)) return false;
-              const fenced = v.match(/^\x60{3,}svg[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3,}[ \t]*$/i);
-              return !!fenced && /<svg(?:\s|>)[\s\S]*<\/svg\s*>/i.test(fenced[1]);
-            };
-            const cleanName = name => name.replace(/[@<>]/g, ch=>({'@':'＠','<':'＜','>':'＞'})[ch]);
-            const safeMarkdown = name => cleanName(name).replace(/[\\\x60*_{}\[\]()#+!|]/g, ch=>'\\'+ch);
-            const isMaintainer = async () => {
-              if (mine === event.repository.owner?.login?.toLowerCase() && event.comment?.author_association === 'OWNER') return true;
-              const perm = await request('GET', base + '/collaborators/' + encodeURIComponent(actor) + '/permission', undefined, [403,404]);
-              return perm.status === 200 && (['admin','maintain'].includes(perm.data.role_name) || perm.data.permission === 'admin');
-            };
-            const removeLabel = async name => request('DELETE', issuePath + '/labels/' + encodeURIComponent(name), undefined, [404]);
-            const parent = async () => {
-              const r = await request('GET', issuePath + '/parent', undefined, [404]);
-              return r.status === 404 ? null : r.data;
-            };
-            const sameParent = (p, number) => p && p.number === number &&
-              p.repository_url?.toLowerCase() === ('https://api.github.com' + base).toLowerCase();
-            const department = i => Object.keys(dept).filter(key => labels(i).includes(key));
-            const nativeStatus = i => typeof i.status === 'string' ? i.status : i.status?.name;
-            const resolveStatus = async (wanted) => {
-              if ((await get()).state !== 'open') return 'The issue closed before its status could be updated.';
-              await request('PATCH', issuePath, {status:wanted}, [403, 404, 422]);
-              const after = await get();
-              if (after.state !== 'open') return 'The issue is no longer open; a maintainer should check its status.';
-              if (nativeStatus(after)?.toLowerCase() === wanted.toLowerCase()) {
-                if (labels(after).includes(fallback)) await removeLabel(fallback);
-                return 'Status: **' + wanted + '**.';
-              }
-              if (wanted === 'In progress') {
-                await request('POST', issuePath + '/labels', {labels:[fallback]});
-                if (labels(await get()).includes(fallback)) return 'Native status could not be verified; marked **In progress** with the `guild-in-progress` label.';
-                return 'Native status and fallback label could not be verified; please ask a maintainer.';
-              }
-              if (labels(after).includes(fallback)) await removeLabel(fallback);
-              return 'The assignment is released; native Todo status could not be verified.';
-            };
-            try {
-              // Read the current comment, not just the queued webhook, and reject edited/deleted commands.
-              if (!opened) {
-                if (!Number.isSafeInteger(event.comment.id)) return;
-                const currentComment = await request('GET', commentPath, undefined, [404]);
-                if (currentComment.status === 404 || currentComment.data?.body?.trim() !== cmd
-                  || currentComment.data?.user?.login?.toLowerCase() !== mine
-                  || currentComment.data?.updated_at !== currentComment.data?.created_at) return;
-              }
-              const i = await get();
-              if (i.pull_request) return;
-              if (cmd === '/review') {
-                if (i.state !== 'open' || !labels(i).includes(pending) ||
-                    labels(i).includes('guild-quest') || labels(i).includes(accepted)) {
-                  if (!opened) return reply('This issue is not an open pending Guild proposal. No review acknowledgment is needed.');
-                  return;
-                }
-                return markedReply('<!-- guild-review-ack:' + n + ' -->',
-                  'Thank you for bringing your idea to the Guild! 🐾 It is now waiting for a maintainer to review the scope and any submitted work. ' +
-                  'This is not an approved quest yet, so please wait for approval before starting work or submitting a PR. ' +
-                  'You can discuss details here in the meantime. [Guild Hall](' + hall + ')');
-              }
-              if (cmd === '/help') return reply(
-                '**Commands** — post a command alone as a new issue comment.\n\n' +
-                '- `/claim` — claim an available, approved quest and start working.\n' +
-                '- `/unclaim` — release your own assigned quest.\n' +
-                '- `/quests` — discover available quests and your assignments.\n' +
-                '- `/feedback` — suggest improvements to the Guild Keeper.\n' +
-                '- `/help` — see this list.\n' +
-                '- /review — acknowledge an existing pending Guild proposal (only once).\n' +
-                '- /approve (maintainers only) — approve a proposal and place it on the board. Event eligibility stays separate.\n' +
-                '- /approve-design (maintainers only) — accept a completed decoration and create a linked development implementation quest.\n\n' +
-                '[Visit the Guild Hall](' + hall + ')');
-              if (cmd === '/quests') return reply(
-                '- [Available quests](' + available + ')\n- [All open quests](' + board + ')\n- [Your assigned quests](' + personal(actor) + ')\n- [Guild Hall](' + hall + ')');
-              if (cmd === '/feedback') return reply('I would love to hear your ideas! Please post feedback in [the Guild Keeper feedback discussion](' + feedback + ').');
-          
-              if (i.state !== 'open' || Object.values(dept).includes(n))
-                return reply('That command only applies to open quest or proposal issues, not closed issues or department noticeboards. [Quest board](' + board + ')');
-              const kinds = department(i);
-              if (cmd === '/approve-design') {
-                if (!await isMaintainer()) return reply('Only a repository maintainer may accept a decoration design.');
-                if (!botLogin) throw new Error('Bot identity unavailable for implementation deduplication.');
-                if (!decorationTitle(i) || kinds.length !== 1 || kinds[0] !== 'design & illustration' ||
-                    (!labels(i).includes(pending) && !labels(i).includes(accepted)) ||
-                    labels(i).includes('guild-quest') || labels(i).includes(impl)) {
-                  return reply('Please use this command only on a pending or accepted [Decoration] design submission with exactly the Design & Illustration department label. Existing quests and implementation issues are not eligible.');
-                }
-                const fields = formFields(i.body);
-                const object = fields.get('object name');
-                const designer = fields.get('designer github username');
-                if (!filled(object) || object.length > 100 || /[\r\n\x00-\x1f]/.test(object) || !filled(designer) || !hasValidLogin(designer)) {
-                  return reply('Please correct the Object name and Designer GitHub username fields before accepting the design. A single, valid GitHub username is required for credit.');
-                }
-                if (!validSVG(fields.get('svg — default state'))) {
-                  return reply('A complete default-state SVG in its original form field is required before accepting the design. Concept-only proposals can use /approve instead.');
-                }
-                const lookup = await request('GET', '/users/' + encodeURIComponent(designer), undefined, [404]);
-                if (lookup.status !== 200 || lookup.data?.type !== 'User' || lookup.data?.login?.toLowerCase() !== designer.toLowerCase()) {
-                  return reply('The Designer GitHub username does not identify a verified user account. Please correct it before accepting the design.');
-                }
-                const credit = lookup.data.login;
-                const sourceMarker = '<!-- guild-design-source:' + n + ' -->';
-                const acknowledgmentMarker = '<!-- guild-design-accepted:' + n + ' -->';
-                const sourceUrl = web + '/issues/' + n;
-                const all = await paginate(base + '/issues', 'state=all&labels=' + encodeURIComponent(impl));
-                let matches = all.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));
-                // If the API ever drops or a maintainer removes the implementation label, still
-                // find the original marker before creating anything. Do not create a duplicate.
-                if (!matches.length) {
-                  const everyIssue = await paginate(base + '/issues', 'state=all');
-                  matches = everyIssue.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));
-                }
-                if (matches.length > 1 || (matches.length === 1 && !isOurBot(matches[0].user))) {
-                  return reply('I found conflicting implementation records for this source. A maintainer needs to resolve them; I did not create another quest.');
-                }
-                let target = matches[0];
-                if (!target) {
-                  if (labels(i).includes(accepted)) return reply('The design is already marked accepted but its implementation record is missing. Please restore the link manually; I did not create another quest.');
-                  const hub = (await request('GET', base + '/issues/13')).data;
-                  if (hub.state !== 'open' || hub.pull_request) return reply('Development department #13 is unavailable. Design approval remains pending.');
-                  const title = 'Quest: Implement ' + cleanName(object) + ' decoration (#' + n + ', ' + credit + ')';
-                  const body = [
-                    sourceMarker,
-                    '',
-                    '## Quest objective',
-                    'Implement **' + safeMarkdown(object) + '**, the accepted decoration from [design submission #' + n + '](' + sourceUrl + ').',
-                    'Original designer: \x60' + credit + '\x60 (GitHub username). Keep the designer credit separate from the implementer.',
-                    '',
-                    '## Scope and acceptance criteria',
-                    '- [ ] Use the accepted original art from the linked source. Preserve its SVG states and intended aesthetic; follow the source for placement, interaction, item description and optional unlock condition.',
-                    '- [ ] Review and sanitize SVG as data before integrating it; do not execute untrusted SVG or external references.',
-                    '- [ ] Credit the original designer — \x60' + credit + '\x60 — in the decoration’s in-app object description.',
-                    '- [ ] Verify the decoration renders and interacts as described, in each relevant state and with no avoidable resource or animation regressions.',
-                    '- [ ] Include a screenshot or recording and test evidence in the PR.',
-                    '',
-                    'Comment \x60/claim\x60 to request this implementation quest before starting. Link the PR to this implementation issue, not the design source; use \x60Closes #<this quest number>\x60 once known.',
-                    '',
-                    '[Guild Hall](' + hall + ') · Development department #13'
-                  ].join('\n');
-                  const created = await request('POST', base + '/issues', {title,body,labels:['development','guild-quest',impl]});
-                  target = created.data;
-                }
-                if (!Number.isSafeInteger(target?.number) || target.number === n)
-                  throw new Error('Invalid implementation issue response.');
-                const targetPath = base + '/issues/' + target.number;
-                target = (await request('GET', targetPath)).data;
-                if (!isOurBot(target.user) || !linesHave(target.body, sourceMarker) ||
-                    target.pull_request || !['development','guild-quest',impl].every(l=>labels(target).includes(l)) ||
-                    labels(target).includes(pending)) {
-                  return reply('The implementation record could not be verified. Please review it before accepting the design; I did not create a duplicate.');
-                }
-                const p = await request('GET', targetPath + '/parent', undefined, [404]);
-                if (p.status !== 404 && !sameParent(p.data, 13)) return reply('The implementation quest has an unexpected parent; please resolve it manually before design acceptance.');
-                if (p.status === 404) await request('POST', base + '/issues/13/sub_issues', {sub_issue_id:target.id,replace_parent:false});
-                const linked = await request('GET', targetPath + '/parent', undefined, [404]);
-                if (linked.status !== 200 || !sameParent(linked.data,13)) return reply('I could not verify the development parent link. Design approval remains pending.');
-                await request('POST', issuePath + '/labels', {labels:[accepted]});
-                if (!labels(await get()).includes(accepted)) return reply('I could not verify the accepted-design label. Please review the linked implementation quest and retry.');
-                await removeLabel(pending);
-                const finalSource = await get();
-                if (!labels(finalSource).includes(accepted) || labels(finalSource).includes(pending) || labels(finalSource).includes('guild-quest')) {
-                  return reply('The design’s final labels could not be verified. A maintainer should check them before starting the linked implementation.');
-                }
-                await markedReply(acknowledgmentMarker,
-                  'Design accepted! 🎨 Thank you for sharing this artwork. Original designer: \x60' + credit + '\x60. ' +
-                  'A separate [implementation quest #' + target.number + '](' + web + '/issues/' + target.number + ') ' +
-                  'is linked to Development #13. Use \x60Closes #' + target.number + '\x60 in the PR. The original design stays here as the source of truth, and the implementation must preserve credit. ' +
-                  'The original proposal is archived after implementation quest creation; the implementation remains open.'); 
-                const sourceBeforeClose = await get();
-                if (!labels(sourceBeforeClose).includes(accepted) || labels(sourceBeforeClose).includes(pending) || labels(sourceBeforeClose).includes('guild-quest') || labels(sourceBeforeClose).includes(impl)) {
-                  return reply('The accepted source changed before it could be archived. Please check it manually.');
-                }
-                if (sourceBeforeClose.state === 'open') {
-                  await request('PATCH', issuePath, {state:'closed',state_reason:'completed'});
-                }
-                const archived = await get();
-                if (archived.state !== 'closed') {
-                  return reply('Design accepted and implementation linked, but I could not verify closure of the original proposal. Please retry /approve-design or close it manually.');
-                }
-                return;
-              }
-              if (cmd === '/approve') {
-                if (!await isMaintainer()) return reply('Only a repository maintainer may approve a proposal.');
-                if (decorationTitle(i) && hasSubmittedSVG(formFields(i.body))) {
-                  return reply('This decoration proposal includes submitted SVG art. Use /approve-design to accept the artwork and create a separate linked development implementation quest.');
-                }
-                if (!labels(i).includes('guild-proposal'))
-                  return reply('This is not a pending Guild proposal. Only issues with `guild-proposal` can be approved.');
-                if (kinds.length !== 1)
-                  return reply('Please give the proposal exactly one of the four department labels before approving it.');
-                const expected = dept[kinds[0]];
-                const p = await parent();
-                if (p && !sameParent(p, expected)) return reply('This proposal already has a different parent; please review that relationship manually before approval.');
-                if (!p) {
-                  const hub = (await request('GET', base + '/issues/' + expected)).data;
-                  if (hub.state !== 'open' || hub.pull_request) return reply('The department noticeboard is unavailable; approval needs manual review.');
-                  await request('POST', base + '/issues/' + expected + '/sub_issues', {sub_issue_id:i.id,replace_parent:false});
-                  if (!sameParent(await parent(), expected)) return reply('I could not verify the parent department link. The proposal remains pending.');
-                }
-                // Do not overwrite other labels, assign participants, or infer ECWoC eligibility.
-                await request('POST', issuePath + '/labels', {labels:['guild-quest']});
-                if (!labels(await get()).includes('guild-quest')) return reply('I could not verify the quest label, so this proposal remains pending.');
-                await removeLabel('guild-proposal');
-                const approved = await get();
-                if (!labels(approved).includes('guild-quest') || labels(approved).includes('guild-proposal'))
-                  return reply('The label change could not be verified. Please review the issue before claiming it.');
-                return reply('Quest approved and linked to department #' + expected + '! It now appears on the [Guild Quest Board](' + board + '). Event eligibility is checked separately.');
-              }
-          
-              if (!labels(i).includes('guild-quest') || labels(i).includes('guild-proposal') ||
-                  kinds.length !== 1 || !sameParent(await parent(), dept[kinds[0]]))
-                return reply('Only approved quests linked to a Guild department can be claimed or released. [Quest board](' + board + ')');
-              if (cmd === '/claim') {
-                const assigned = owners(i);
-                if (assigned.includes(mine)) return reply('This quest is already assigned to you. Happy adventuring!');
-                if (assigned.length) return reply('This quest is already claimed. Please coordinate with the current assignee or choose [another quest](' + available + ').');
-                if (n === 18 && mine !== 'brianundi735-cloud')
-                  return reply('This quest is reserved for an existing volunteer. Please contact a maintainer before starting it, or [find another quest](' + available + ').');
-                // Add, never replace, assignees. Verify that GitHub actually accepted this user.
-                const eligible = await request('GET', issuePath + '/assignees/' + encodeURIComponent(actor), undefined, [404]);
-                if (eligible.status !== 204) return reply('GitHub cannot assign this quest to your account yet. Please ask a maintainer to help.');
-                const fresh = await get();
-                if (fresh.state !== 'open' || owners(fresh).length) return reply('The quest is no longer available. Please refresh the issue or choose another one.');
-                await request('POST', issuePath + '/assignees', {assignees:[actor]});
-                const after = await get();
-                if (!owners(after).includes(mine)) return reply('GitHub did not confirm the assignment. Please ask a maintainer before starting.');
-                if (after.state !== 'open' || owners(after).some(x => x !== mine)) {
-                  await request('DELETE', issuePath + '/assignees', {assignees:[actor]});
-                  return reply('The quest changed while I was claiming it. I released my new assignment without removing anyone else; please ask a maintainer to check.');
-                }
-                const status = await resolveStatus('In progress');
-                return reply('Quest claimed by @' + actor + '! ' + status + ' Please link your PR to this quest when you are ready. Good luck!');
-              }
-          
-              if (!owners(i).includes(mine)) return reply('You can only release a quest assigned to you. I did not change anyone’s assignment.');
-              await request('DELETE', issuePath + '/assignees', {assignees:[actor]});
-              const after = await get();
-              if (owners(after).includes(mine)) return reply('The release could not be verified. Please ask a maintainer.');
-              if (owners(after).length || after.state !== 'open') return reply('Your assignment was released. Other assignees and issue state were preserved.');
-              const status = await resolveStatus('Todo');
-              return reply('Your assignment was released. ' + status + ' Thank you for keeping the Guild informed!');
-            } catch (err) {
-              // Report without exposing HTTP response bodies, credentials or contributor input.
-              console.error('Guild Keeper could not complete the command: ' + (err?.message || 'unknown failure'));
-              try { if (!opened) await reply('I could not finish this command. Please check the current issue state or ask a maintainer before trying again.'); }
-              catch (_) { console.error('Unable to post failure notice.'); }
-              throw new Error('Guild command failed; inspect the preceding API status.');
-            }
-          };
-          
-          const fs = require('node:fs');
-          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
-          const token = process.env.GUILD_TOKEN;
-          async function request(method,path,data,allow=[]) {
-            if (!token || (!path.startsWith('/repos/Shichen-Ding/lexicat/') && !(method==='GET' && /^\/users\/[A-Za-z0-9-]{1,39}$/.test(path)))) throw new Error('Unsafe API request blocked.');
-            const r = await fetch('https://api.github.com'+path, {
-              method, redirect:'error',
-              headers:{
-                'Accept':'application/vnd.github+json',
-                'Authorization':'Bearer '+token,
-                'X-GitHub-Api-Version':'2026-03-10',
-                'Content-Type':'application/json',
-                'User-Agent':'Lexicat-Guild-Keeper'
-              },
-              ...(data===undefined?{}:{body:JSON.stringify(data)}),
-              signal:AbortSignal.timeout(20000)
-            });
-            if (!r.ok && !allow.includes(r.status)) throw new Error(method+' GitHub API returned '+r.status);
-            let out = null;
-            if (r.status !== 204) {
-              const body = await r.text();
-              if (body) out = JSON.parse(body);
-            }
-            return {status:r.status,data:out};
-          }
-          handle(event,request,process.env.GUILD_APP_SLUG).catch(() => { process.exitCode=1; });
-          NODE
+    - name: Check exact command
+      id: gate
+      run: "node <<'NODE'\nconst fs = require('node:fs');\nconst e = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,\
+        \ 'utf8'));\nconst commands = ['/claim','/unclaim','/help','/quests','/feedback','/approve','/review','/approve-design'];\n\
+        const body = e.comment?.body?.trim();\nconst assignment = typeof body ===\
+        \ 'string' && body.match(/^\\/assign @([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/);\n\
+        const exactCommand = commands.includes(body) || (assignment && !assignment[1].includes('--'));\n\
+        const command = process.env.GITHUB_EVENT_NAME === 'issue_comment' && e.action\
+        \ === 'created' &&\n  e.comment?.user?.type === 'User' && exactCommand;\n\
+        const opened = process.env.GITHUB_EVENT_NAME === 'issues' && e.action ===\
+        \ 'opened' &&\n  e.issue?.user?.type === 'User' && e.issue?.labels?.some(l=>l.name==='guild-proposal');\n\
+        const dispatch = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';\n\
+        const quest = typeof e.inputs?.quest === 'string' && /^[1-9]\\d*$/.test(e.inputs.quest)\
+        \ && Number.isSafeInteger(Number(e.inputs.quest));\nconst username = typeof\
+        \ e.inputs?.username === 'string' && e.inputs.username.trim().match(/^@?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/);\n\
+        const manual = dispatch && quest && username && !username[1].includes('--')\
+        \ &&\n  e.repository?.full_name?.toLowerCase() === 'shichen-ding/lexicat'\
+        \ && e.sender?.type === 'User' &&\n  e.sender?.login?.toLowerCase() === process.env.GITHUB_ACTOR?.toLowerCase()\
+        \ &&\n  process.env.GITHUB_REF === 'refs/heads/' + e.repository?.default_branch;\n\
+        if ((command || opened || manual) && !e.issue?.pull_request && process.env.GITHUB_RUN_ATTEMPT\
+        \ === '1') {\n  fs.appendFileSync(process.env.GITHUB_OUTPUT, 'run=yes\\n');\n\
+        } else if (dispatch) {\n  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,\
+        \ '## Guild Keeper result\\n\\nInvalid assignment inputs, actor, branch or\
+        \ run attempt. No changes were made.\\n');\n  process.exitCode = 1;\n}\nNODE\n"
+    - name: Authenticate as Guild Keeper
+      if: steps.gate.outputs.run == 'yes'
+      id: app-token
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+      with:
+        app-id: ${{ vars.GUILD_APP_ID }}
+        private-key: ${{ secrets.GUILD_APP_PRIVATE_KEY }}
+        owner: Shichen-Ding
+        repositories: lexicat
+        permission-issues: write
+    - name: Handle command
+      if: steps.gate.outputs.run == 'yes'
+      env:
+        GUILD_TOKEN: ${{ steps.app-token.outputs.token }}
+        GUILD_APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+      run: "node <<'NODE'\nconst handle = async function handle(event, request, appSlug,\
+        \ context = {}, report = async () => {}) {\n  const fullRepo = 'Shichen-Ding/lexicat';\n\
+        \  const base = '/repos/' + fullRepo;\n  const web = 'https://github.com/'\
+        \ + fullRepo;\n  const board = web + '/issues?q=' + encodeURIComponent('is:issue\
+        \ is:open label:guild-quest');\n  const available = web + '/issues?q=' + encodeURIComponent('is:issue\
+        \ is:open label:guild-quest no:assignee');\n  const personal = login => web\
+        \ + '/issues?q=' + encodeURIComponent('is:issue is:open label:guild-quest\
+        \ assignee:' + login);\n  const hall = web + '/discussions/14';\n  const feedback\
+        \ = web + '/discussions/23';\n  const dept = {'design & illustration':10,\
+        \ 'language & documentation':11, 'testing & quality assurance':12, development:13};\n\
+        \  const fallback = 'guild-in-progress';\n  const manual = context.eventName\
+        \ === 'workflow_dispatch';\n  const opened = !manual && event.action === 'opened'\
+        \ && !event.comment;\n  const rawCmd = manual ? '/assign' : opened ? '/review'\
+        \ : event.comment?.body?.trim();\n  const assignMatch = !manual && typeof\
+        \ rawCmd === 'string' && rawCmd.match(/^\\/assign @([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/);\n\
+        \  const manualMatch = manual && typeof event.inputs?.username === 'string'\
+        \ && event.inputs.username.trim().match(/^@?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/);\n\
+        \  const targetMatch = manual ? manualMatch : assignMatch;\n  const assignTarget\
+        \ = targetMatch && !targetMatch[1].includes('--') ? targetMatch[1] : null;\n\
+        \  const cmd = assignTarget ? '/assign' : rawCmd;\n  const actor = manual\
+        \ ? event.sender?.login : opened ? event.issue?.user?.login : event.comment?.user?.login;\n\
+        \  const actorType = manual ? event.sender?.type : opened ? event.issue?.user?.type\
+        \ : event.comment?.user?.type;\n  const botLogin = typeof appSlug === 'string'\
+        \ && /^[a-z0-9-]+$/i.test(appSlug) ? (appSlug + '[bot]').toLowerCase() : null;\n\
+        \  const n = manual && typeof event.inputs?.quest === 'string' && /^[1-9]\\\
+        d*$/.test(event.inputs.quest) ? Number(event.inputs.quest) : manual ? null\
+        \ : event.issue?.number;\n  if (manual && (!assignTarget || actorType !==\
+        \ 'User' || !actor || context.actor?.toLowerCase() !== actor.toLowerCase()\
+        \ ||\n      context.ref !== 'refs/heads/' + event.repository?.default_branch\
+        \ || context.attempt !== '1' ||\n      !Number.isSafeInteger(n) || n <= 0\
+        \ || event.repository?.full_name?.toLowerCase() !== fullRepo.toLowerCase()))\
+        \ {\n    return report('The manual assignment request failed input or identity\
+        \ validation. No changes were made.', false);\n  }\n  if ((!manual && !opened\
+        \ && event.action !== 'created') || event.repository?.full_name?.toLowerCase()\
+        \ !== fullRepo.toLowerCase()\n      || event.issue?.pull_request || actorType\
+        \ !== 'User'\n      || !actor || !/^[A-Za-z0-9-]{1,39}$/.test(actor) || !Number.isSafeInteger(n)\
+        \ || n <= 0\n      || !(['/claim','/unclaim','/help','/quests','/feedback','/approve','/review','/approve-design'].includes(cmd)\
+        \ || (cmd === '/assign' && assignTarget))) return;\n\n  const issuePath =\
+        \ base + '/issues/' + n;\n  const commentPath = base + '/issues/comments/'\
+        \ + (event.comment?.id || 0);\n  const get = async () => (await request('GET',\
+        \ issuePath)).data;\n  const labels = i => (i.labels || []).map(x => typeof\
+        \ x === 'string' ? x : x.name);\n  const owners = i => (i.assignees || []).map(x\
+        \ => x.login.toLowerCase());\n  const mine = actor.toLowerCase();\n  const\
+        \ reply = async (text, success = false) => manual ? report(text, success)\
+        \ : request('POST', issuePath + '/comments', {body:'\U0001F408 **Guild Keeper**\\\
+        n\\n' + text});\n  const pending = 'guild-proposal';\n  const accepted = 'guild-design-accepted';\n\
+        \  const impl = 'guild-implementation';\n  const isOurBot = u => botLogin\
+        \ && u?.type === 'Bot' && u?.login?.toLowerCase() === botLogin;\n  const linesHave\
+        \ = (body, marker) => typeof body === 'string' && body.split(/\\r?\\n/).some(l\
+        \ => l.trim() === marker);\n  const paginate = async (path, query) => {\n\
+        \    const all = [];\n    for (let page=1; page<=1000; page++) {\n      const\
+        \ r = await request('GET', path + '?' + query + '&per_page=100&page=' + page);\n\
+        \      if (!Array.isArray(r.data)) throw new Error('Invalid paginated GitHub\
+        \ response.');\n      all.push(...r.data);\n      if (r.data.length < 100)\
+        \ return all;\n    }\n    throw new Error('Pagination limit exceeded; manual\
+        \ review required.');\n  };\n  const markedReply = async (marker, text) =>\
+        \ {\n    if (!botLogin) throw new Error('Bot identity unavailable for deduplication.');\n\
+        \    const comments = await paginate(issuePath + '/comments','sort=created&direction=asc');\n\
+        \    if (comments.some(c => isOurBot(c.user) && linesHave(c.body, marker)))\
+        \ return;\n    await reply(text + '\\n\\n' + marker);\n  };\n  const hasValidLogin\
+        \ = name => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(name) &&\
+        \ !name.includes('--');\n  // Exact issue-form headings outside fenced code.\
+        \ The SVG is only parsed as text.\n  const formFields = body => {\n    const\
+        \ fields = new Map();\n    if (typeof body !== 'string') return fields;\n\
+        \    let name = null, fence = null;\n    for (const line of body.split(/\\\
+        r?\\n/)) {\n      const matchFence = line.match(/^\\s*([\\x60~]{3,})(.*)$/);\n\
+        \      if (matchFence) {\n        const run = matchFence[1];\n        if (!fence\
+        \ && [...run].every(c=>c===run[0])) fence = run;\n        else if (fence &&\
+        \ run[0]===fence[0] && run.length>=fence.length && [...run].every(c=>c===run[0])\
+        \ && !matchFence[2].trim()) fence = null;\n      }\n      const head = !fence\
+        \ && line.match(/^###\\s+(.+?)\\s*$/);\n      if (head) {\n        name =\
+        \ head[1].toLowerCase();\n        if (fields.has(name)) fields.set(name, null);\n\
+        \        else fields.set(name, []);\n      } else if (name && fields.get(name))\
+        \ fields.get(name).push(line);\n    }\n    return new Map([...fields].map(([k,v])=>[k,v===null?null:v.join('\\\
+        n').trim()]));\n  };\n  const filled = t => typeof t === 'string' && !!t.trim()\
+        \ && t.trim().toLowerCase() !== '_no response_';\n  const decorationTitle\
+        \ = i => typeof i.title === 'string' && /^\\[Decoration\\](?:\\s|$)/i.test(i.title);\n\
+        \  const hasSubmittedSVG = fields => filled(fields.get('svg — default state'))\
+        \ ||\n    (fields.has('svg — default state') && fields.get('svg — default\
+        \ state') === null);\n  const validSVG = v => {\n    if (!filled(v)) return\
+        \ false;\n    const fenced = v.match(/^\\x60{3,}svg[ \\t]*\\r?\\n([\\s\\S]*?)\\\
+        r?\\n\\x60{3,}[ \\t]*$/i);\n    return !!fenced && /<svg(?:\\s|>)[\\s\\S]*<\\\
+        /svg\\s*>/i.test(fenced[1]);\n  };\n  const cleanName = name => name.replace(/[@<>]/g,\
+        \ ch=>({'@':'＠','<':'＜','>':'＞'})[ch]);\n  const safeMarkdown = name => cleanName(name).replace(/[\\\
+        \\\\x60*_{}\\[\\]()#+!|]/g, ch=>'\\\\'+ch);\n  const isMaintainer = async\
+        \ () => {\n    if (mine === event.repository.owner?.login?.toLowerCase() &&\
+        \ (manual || event.comment?.author_association === 'OWNER')) return true;\n\
+        \    const perm = await request('GET', base + '/collaborators/' + encodeURIComponent(actor)\
+        \ + '/permission', undefined, [403,404]);\n    return perm.status === 200\
+        \ && (['admin','maintain'].includes(perm.data.role_name) || perm.data.permission\
+        \ === 'admin');\n  };\n  const removeLabel = async name => request('DELETE',\
+        \ issuePath + '/labels/' + encodeURIComponent(name), undefined, [404]);\n\
+        \  const parent = async () => {\n    const r = await request('GET', issuePath\
+        \ + '/parent', undefined, [404]);\n    return r.status === 404 ? null : r.data;\n\
+        \  };\n  const sameParent = (p, number) => p && p.number === number &&\n \
+        \   p.repository_url?.toLowerCase() === ('https://api.github.com' + base).toLowerCase();\n\
+        \  const department = i => Object.keys(dept).filter(key => labels(i).includes(key));\n\
+        \  const nativeStatus = i => typeof i.status === 'string' ? i.status : i.status?.name;\n\
+        \  const resolveStatus = async (wanted) => {\n    if ((await get()).state\
+        \ !== 'open') return 'The issue closed before its status could be updated.';\n\
+        \    await request('PATCH', issuePath, {status:wanted}, [403, 404, 422]);\n\
+        \    const after = await get();\n    if (after.state !== 'open') return 'The\
+        \ issue is no longer open; a maintainer should check its status.';\n    if\
+        \ (nativeStatus(after)?.toLowerCase() === wanted.toLowerCase()) {\n      if\
+        \ (labels(after).includes(fallback)) await removeLabel(fallback);\n      return\
+        \ 'Status: **' + wanted + '**.';\n    }\n    if (wanted === 'In progress')\
+        \ {\n      await request('POST', issuePath + '/labels', {labels:[fallback]});\n\
+        \      if (labels(await get()).includes(fallback)) return 'Native status could\
+        \ not be verified; marked **In progress** with the `guild-in-progress` label.';\n\
+        \      return 'Native status and fallback label could not be verified; please\
+        \ ask a maintainer.';\n    }\n    if (labels(after).includes(fallback)) await\
+        \ removeLabel(fallback);\n    return 'The assignment is released; native Todo\
+        \ status could not be verified.';\n  };\n  try {\n    // Read the current\
+        \ comment, not just the queued webhook, and reject edited/deleted commands.\n\
+        \    if (!opened && !manual) {\n      if (!Number.isSafeInteger(event.comment.id))\
+        \ return;\n      const currentComment = await request('GET', commentPath,\
+        \ undefined, [404]);\n      if (currentComment.status === 404 || currentComment.data?.body?.trim()\
+        \ !== rawCmd\n        || currentComment.data?.user?.login?.toLowerCase() !==\
+        \ mine\n        || currentComment.data?.updated_at !== currentComment.data?.created_at)\
+        \ return;\n    }\n    if (manual && !await isMaintainer()) return reply('Only\
+        \ a repository owner, administrator or maintainer may run this assignment.\
+        \ No changes were made.');\n    const i = await get();\n    if (i.pull_request)\
+        \ { if (manual) return reply('Choose a quest issue, not a pull request. No\
+        \ changes were made.'); return; }\n    if (cmd === '/review') {\n      if\
+        \ (i.state !== 'open' || !labels(i).includes(pending) ||\n          labels(i).includes('guild-quest')\
+        \ || labels(i).includes(accepted)) {\n        if (!opened) return reply('This\
+        \ issue is not an open pending Guild proposal. No review acknowledgment is\
+        \ needed.');\n        return;\n      }\n      return markedReply('<!-- guild-review-ack:'\
+        \ + n + ' -->',\n        'Thank you for bringing your idea to the Guild! \U0001F43E\
+        \ It is now waiting for a maintainer to review the scope and any submitted\
+        \ work. ' +\n        'This is not an approved quest yet, so please wait for\
+        \ approval before starting work or submitting a PR. ' +\n        'You can\
+        \ discuss details here in the meantime. [Guild Hall](' + hall + ')');\n  \
+        \  }\n    if (cmd === '/help') return reply(\n      '**Commands** — post a\
+        \ command alone as a new issue comment.\\n\\n' +\n      '- `/claim` — claim\
+        \ an available, approved quest and start working.\\n' +\n      '- `/unclaim`\
+        \ — release your own assigned quest.\\n' +\n      '- `/quests` — discover\
+        \ available quests and your assignments.\\n' +\n      '- `/feedback` — suggest\
+        \ improvements to the Guild Keeper.\\n' +\n      '- `/help` — see this list.\\\
+        n' +\n      '- `/review` — acknowledge an existing pending Guild proposal\
+        \ (only once).\\n\\n' +\n      '[Visit the Guild Hall](' + hall + ')');\n\
+        \    if (cmd === '/quests') return reply(\n      '- [Available quests](' +\
+        \ available + ')\\n- [All open quests](' + board + ')\\n- [Your assigned quests]('\
+        \ + personal(actor) + ')\\n- [Guild Hall](' + hall + ')');\n    if (cmd ===\
+        \ '/feedback') return reply('I would love to hear your ideas! Please post\
+        \ feedback in [the Guild Keeper feedback discussion](' + feedback + ').');\n\
+        \n    if (i.state !== 'open' || Object.values(dept).includes(n))\n      return\
+        \ reply('That command only applies to open quest or proposal issues, not closed\
+        \ issues or department noticeboards. [Quest board](' + board + ')');\n   \
+        \ const kinds = department(i);\n    if (cmd === '/approve-design') {\n   \
+        \   if (!await isMaintainer()) return reply('Only a repository maintainer\
+        \ may accept a decoration design.');\n      if (!botLogin) throw new Error('Bot\
+        \ identity unavailable for implementation deduplication.');\n      if (!decorationTitle(i)\
+        \ || kinds.length !== 1 || kinds[0] !== 'design & illustration' ||\n     \
+        \     (!labels(i).includes(pending) && !labels(i).includes(accepted)) ||\n\
+        \          labels(i).includes('guild-quest') || labels(i).includes(impl))\
+        \ {\n        return reply('Please use this command only on a pending or accepted\
+        \ [Decoration] design submission with exactly the Design & Illustration department\
+        \ label. Existing quests and implementation issues are not eligible.');\n\
+        \      }\n      const fields = formFields(i.body);\n      const object = fields.get('object\
+        \ name');\n      const designer = fields.get('designer github username');\n\
+        \      if (!filled(object) || object.length > 100 || /[\\r\\n\\x00-\\x1f]/.test(object)\
+        \ || !filled(designer) || !hasValidLogin(designer)) {\n        return reply('Please\
+        \ correct the Object name and Designer GitHub username fields before accepting\
+        \ the design. A single, valid GitHub username is required for credit.');\n\
+        \      }\n      if (!validSVG(fields.get('svg — default state'))) {\n    \
+        \    return reply('A complete default-state SVG in its original form field\
+        \ is required before accepting the design. A maintainer can separately approve\
+        \ a concept-only proposal.');\n      }\n      const lookup = await request('GET',\
+        \ '/users/' + encodeURIComponent(designer), undefined, [404]);\n      if (lookup.status\
+        \ !== 200 || lookup.data?.type !== 'User' || lookup.data?.login?.toLowerCase()\
+        \ !== designer.toLowerCase()) {\n        return reply('The Designer GitHub\
+        \ username does not identify a verified user account. Please correct it before\
+        \ accepting the design.');\n      }\n      const credit = lookup.data.login;\n\
+        \      const sourceMarker = '<!-- guild-design-source:' + n + ' -->';\n  \
+        \    const acknowledgmentMarker = '<!-- guild-design-accepted:' + n + ' -->';\n\
+        \      const sourceUrl = web + '/issues/' + n;\n      const all = await paginate(base\
+        \ + '/issues', 'state=all&labels=' + encodeURIComponent(impl));\n      let\
+        \ matches = all.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));\n\
+        \      // If the API ever drops or a maintainer removes the implementation\
+        \ label, still\n      // find the original marker before creating anything.\
+        \ Do not create a duplicate.\n      if (!matches.length) {\n        const\
+        \ everyIssue = await paginate(base + '/issues', 'state=all');\n        matches\
+        \ = everyIssue.filter(x => !x.pull_request && linesHave(x.body, sourceMarker));\n\
+        \      }\n      if (matches.length > 1 || (matches.length === 1 && !isOurBot(matches[0].user)))\
+        \ {\n        return reply('I found conflicting implementation records for\
+        \ this source. A maintainer needs to resolve them; I did not create another\
+        \ quest.');\n      }\n      let target = matches[0];\n      if (!target) {\n\
+        \        if (labels(i).includes(accepted)) return reply('The design is already\
+        \ marked accepted but its implementation record is missing. Please restore\
+        \ the link manually; I did not create another quest.');\n        const hub\
+        \ = (await request('GET', base + '/issues/13')).data;\n        if (hub.state\
+        \ !== 'open' || hub.pull_request) return reply('Development department #13\
+        \ is unavailable. Design approval remains pending.');\n        const title\
+        \ = 'Quest: Implement ' + cleanName(object) + ' decoration (#' + n + ', '\
+        \ + credit + ')';\n        const body = [\n          sourceMarker,\n     \
+        \     '',\n          '## Quest objective',\n          'Implement **' + safeMarkdown(object)\
+        \ + '**, the accepted decoration from [design submission #' + n + '](' + sourceUrl\
+        \ + ').',\n          'Original designer: \\x60' + credit + '\\x60 (GitHub\
+        \ username). Keep the designer credit separate from the implementer.',\n \
+        \         '',\n          '## Scope and acceptance criteria',\n          '-\
+        \ [ ] Use the accepted original art from the linked source. Preserve its SVG\
+        \ states and intended aesthetic; follow the source for placement, interaction,\
+        \ item description and optional unlock condition.',\n          '- [ ] Review\
+        \ and sanitize SVG as data before integrating it; do not execute untrusted\
+        \ SVG or external references.',\n          '- [ ] Credit the original designer\
+        \ — \\x60' + credit + '\\x60 — in the decoration’s in-app object description.',\n\
+        \          '- [ ] Verify the decoration renders and interacts as described,\
+        \ in each relevant state and with no avoidable resource or animation regressions.',\n\
+        \          '- [ ] Include a screenshot or recording and test evidence in the\
+        \ PR.',\n          '',\n          'Comment \\x60/claim\\x60 to request this\
+        \ implementation quest before starting. Link the PR to this implementation\
+        \ issue, not the design source; use \\x60Closes #<this quest number>\\x60\
+        \ once known.',\n          '',\n          '[Guild Hall](' + hall + ') · Development\
+        \ department #13'\n        ].join('\\n');\n        const created = await request('POST',\
+        \ base + '/issues', {title,body,labels:['development','guild-quest',impl]});\n\
+        \        target = created.data;\n      }\n      if (!Number.isSafeInteger(target?.number)\
+        \ || target.number === n)\n        throw new Error('Invalid implementation\
+        \ issue response.');\n      const targetPath = base + '/issues/' + target.number;\n\
+        \      target = (await request('GET', targetPath)).data;\n      if (!isOurBot(target.user)\
+        \ || !linesHave(target.body, sourceMarker) ||\n          target.pull_request\
+        \ || !['development','guild-quest',impl].every(l=>labels(target).includes(l))\
+        \ ||\n          labels(target).includes(pending)) {\n        return reply('The\
+        \ implementation record could not be verified. Please review it before accepting\
+        \ the design; I did not create a duplicate.');\n      }\n      const p = await\
+        \ request('GET', targetPath + '/parent', undefined, [404]);\n      if (p.status\
+        \ !== 404 && !sameParent(p.data, 13)) return reply('The implementation quest\
+        \ has an unexpected parent; please resolve it manually before design acceptance.');\n\
+        \      if (p.status === 404) await request('POST', base + '/issues/13/sub_issues',\
+        \ {sub_issue_id:target.id,replace_parent:false});\n      const linked = await\
+        \ request('GET', targetPath + '/parent', undefined, [404]);\n      if (linked.status\
+        \ !== 200 || !sameParent(linked.data,13)) return reply('I could not verify\
+        \ the development parent link. Design approval remains pending.');\n     \
+        \ await request('POST', issuePath + '/labels', {labels:[accepted]});\n   \
+        \   if (!labels(await get()).includes(accepted)) return reply('I could not\
+        \ verify the accepted-design label. Please review the linked implementation\
+        \ quest and retry.');\n      await removeLabel(pending);\n      const finalSource\
+        \ = await get();\n      if (!labels(finalSource).includes(accepted) || labels(finalSource).includes(pending)\
+        \ || labels(finalSource).includes('guild-quest')) {\n        return reply('The\
+        \ design’s final labels could not be verified. A maintainer should check them\
+        \ before starting the linked implementation.');\n      }\n      await markedReply(acknowledgmentMarker,\n\
+        \        'Design accepted! \U0001F3A8 Thank you for sharing this artwork.\
+        \ Original designer: \\x60' + credit + '\\x60. ' +\n        'A separate [implementation\
+        \ quest #' + target.number + '](' + web + '/issues/' + target.number + ')\
+        \ ' +\n        'is linked to Development #13. Use \\x60Closes #' + target.number\
+        \ + '\\x60 in the PR. The original design stays here as the source of truth,\
+        \ and the implementation must preserve credit. ' +\n        'The original\
+        \ proposal is archived after implementation quest creation; the implementation\
+        \ remains open.'); \n      const sourceBeforeClose = await get();\n      if\
+        \ (!labels(sourceBeforeClose).includes(accepted) || labels(sourceBeforeClose).includes(pending)\
+        \ || labels(sourceBeforeClose).includes('guild-quest') || labels(sourceBeforeClose).includes(impl))\
+        \ {\n        return reply('The accepted source changed before it could be\
+        \ archived. Please check it manually.');\n      }\n      if (sourceBeforeClose.state\
+        \ === 'open') {\n        await request('PATCH', issuePath, {state:'closed',state_reason:'completed'});\n\
+        \      }\n      const archived = await get();\n      if (archived.state !==\
+        \ 'closed') {\n        return reply('Design accepted and implementation linked,\
+        \ but I could not verify closure of the original proposal. Please ask a maintainer\
+        \ to retry or close it manually.');\n      }\n      return;\n    }\n    if\
+        \ (cmd === '/approve') {\n      if (!await isMaintainer()) return reply('Only\
+        \ a repository maintainer may approve a proposal.');\n      if (decorationTitle(i)\
+        \ && hasSubmittedSVG(formFields(i.body))) {\n        return reply('This decoration\
+        \ proposal includes submitted SVG art. A maintainer should accept the artwork\
+        \ separately to create a linked development implementation quest.');\n   \
+        \   }\n      if (!labels(i).includes('guild-proposal'))\n        return reply('This\
+        \ is not a pending Guild proposal. Only issues with `guild-proposal` can be\
+        \ approved.');\n      if (kinds.length !== 1)\n        return reply('Please\
+        \ give the proposal exactly one of the four department labels before approving\
+        \ it.');\n      const expected = dept[kinds[0]];\n      const p = await parent();\n\
+        \      if (p && !sameParent(p, expected)) return reply('This proposal already\
+        \ has a different parent; please review that relationship manually before\
+        \ approval.');\n      if (!p) {\n        const hub = (await request('GET',\
+        \ base + '/issues/' + expected)).data;\n        if (hub.state !== 'open' ||\
+        \ hub.pull_request) return reply('The department noticeboard is unavailable;\
+        \ approval needs manual review.');\n        await request('POST', base + '/issues/'\
+        \ + expected + '/sub_issues', {sub_issue_id:i.id,replace_parent:false});\n\
+        \        if (!sameParent(await parent(), expected)) return reply('I could\
+        \ not verify the parent department link. The proposal remains pending.');\n\
+        \      }\n      // Do not overwrite other labels, assign participants, or\
+        \ infer ECWoC eligibility.\n      await request('POST', issuePath + '/labels',\
+        \ {labels:['guild-quest']});\n      if (!labels(await get()).includes('guild-quest'))\
+        \ return reply('I could not verify the quest label, so this proposal remains\
+        \ pending.');\n      await removeLabel('guild-proposal');\n      const approved\
+        \ = await get();\n      if (!labels(approved).includes('guild-quest') || labels(approved).includes('guild-proposal'))\n\
+        \        return reply('The label change could not be verified. Please review\
+        \ the issue before claiming it.');\n      return reply('Quest approved and\
+        \ linked to department #' + expected + '! It now appears on the [Guild Quest\
+        \ Board](' + board + '). Event eligibility is checked separately.');\n   \
+        \ }\n\n    if (!labels(i).includes('guild-quest') || labels(i).includes('guild-proposal')\
+        \ ||\n        kinds.length !== 1 || !sameParent(await parent(), dept[kinds[0]]))\n\
+        \      return reply('Only approved quests linked to a Guild department can\
+        \ be claimed or released. [Quest board](' + board + ')');\n    if (cmd ===\
+        \ '/claim' || cmd === '/assign') {\n      const byMaintainer = cmd === '/assign';\n\
+        \      if (byMaintainer && !manual && !(mine === event.repository.owner?.login?.toLowerCase()\
+        \ && event.comment?.author_association === 'OWNER'))\n        return reply('Only\
+        \ the repository owner may assign a quest through an issue comment. No changes\
+        \ were made.');\n      const target = byMaintainer ? assignTarget : actor;\n\
+        \      const targetLower = target.toLowerCase();\n      const assigned = owners(i);\n\
+        \      if (assigned.includes(targetLower))\n        return reply(byMaintainer\
+        \ ? 'This quest is already assigned to \\x60' + target + '\\x60. No assignment\
+        \ was changed.' : 'This quest is already assigned to you. Happy adventuring!',\
+        \ true);\n      if (assigned.length)\n        return reply('This quest is\
+        \ already claimed. I will not replace its existing assignee. Please coordinate\
+        \ or [choose another quest](' + available + ').');\n      if (n === 18 &&\
+        \ targetLower !== 'brianundi735-cloud')\n        return reply('This quest\
+        \ is reserved for an existing volunteer. Please preserve that reservation\
+        \ and [find another quest](' + available + ').');\n      // Add, never replace,\
+        \ assignees. GitHub's eligibility rules apply equally to a\n      // maintainer\
+        \ assignment and a self-claim. Never bypass them by changing access.\n   \
+        \   const eligible = await request('GET', issuePath + '/assignees/' + encodeURIComponent(target),\
+        \ undefined, [404]);\n      if (eligible.status !== 204) {\n        if (byMaintainer)\n\
+        \          return reply('GitHub cannot assign this quest to \\x60' + target\
+        \ + '\\x60 right now. A maintainer assignment cannot bypass GitHub eligibility.\
+        \ Ask that contributor to comment on the issue, then retry once GitHub allows\
+        \ the assignment.');\n        return reply('GitHub cannot assign this quest\
+        \ to your account yet. Please ask a maintainer to help.');\n      }\n    \
+        \  const fresh = await get();\n      if (fresh.state !== 'open' || owners(fresh).length\
+        \ ||\n          !labels(fresh).includes('guild-quest') || labels(fresh).includes('guild-proposal')\
+        \ ||\n          department(fresh).length !== 1 || !sameParent(await parent(),\
+        \ dept[department(fresh)[0]]))\n        return reply('The quest is no longer\
+        \ available. Please refresh the issue or choose another one.');\n      const\
+        \ change = await request('POST', issuePath + '/assignees', {assignees:[target]},\
+        \ [403,404,422]);\n      const after = await get();\n      if (!owners(after).includes(targetLower))\
+        \ {\n        if (byMaintainer)\n          return reply('GitHub did not confirm\
+        \ that \\x60' + target + '\\x60 was assigned. No assignment to that contributor\
+        \ was verified. Please check GitHub eligibility and the current issue before\
+        \ retrying.');\n        return reply('GitHub did not confirm the assignment.\
+        \ Please ask a maintainer before starting.');\n      }\n      if (change.status\
+        \ >= 400 || after.state !== 'open' || owners(after).some(x => x !== targetLower))\
+        \ {\n        await request('DELETE', issuePath + '/assignees', {assignees:[target]});\n\
+        \        return reply('The quest changed while I was assigning it. I released\
+        \ the new assignment without removing anyone else; please ask a maintainer\
+        \ to check.');\n      }\n      const status = await resolveStatus('In progress');\n\
+        \      const verifiedLogin = after.assignees.find(x=>x.login.toLowerCase()===targetLower).login;\n\
+        \      return reply((byMaintainer ? 'Quest assigned to @' : 'Quest claimed\
+        \ by @') + verifiedLogin + '! ' + status + ' Please link your PR to this quest\
+        \ when you are ready. Good luck!', true);\n    }\n\n    if (!owners(i).includes(mine))\
+        \ return reply('You can only release a quest assigned to you. I did not change\
+        \ anyone’s assignment.');\n    await request('DELETE', issuePath + '/assignees',\
+        \ {assignees:[actor]});\n    const after = await get();\n    if (owners(after).includes(mine))\
+        \ return reply('The release could not be verified. Please ask a maintainer.');\n\
+        \    if (owners(after).length || after.state !== 'open') return reply('Your\
+        \ assignment was released. Other assignees and issue state were preserved.');\n\
+        \    const status = await resolveStatus('Todo');\n    return reply('Your assignment\
+        \ was released. ' + status + ' Thank you for keeping the Guild informed!');\n\
+        \  } catch (err) {\n    // Report without exposing HTTP response bodies, credentials\
+        \ or contributor input.\n    console.error('Guild Keeper could not complete\
+        \ the command: ' + (err?.message || 'unknown failure'));\n    try { if (!opened)\
+        \ await reply('I could not finish this command. Please check the current issue\
+        \ state or ask a maintainer before trying again.'); }\n    catch (_) { console.error('Unable\
+        \ to post failure notice.'); }\n    throw new Error('Guild command failed;\
+        \ inspect the preceding API status.');\n  }\n};\n\nconst fs = require('node:fs');\n\
+        const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));\n\
+        const token = process.env.GUILD_TOKEN;\nasync function request(method,path,data,allow=[])\
+        \ {\n  if (!token || (!path.startsWith('/repos/Shichen-Ding/lexicat/') &&\
+        \ !(method==='GET' && /^\\/users\\/[A-Za-z0-9-]{1,39}$/.test(path)))) throw\
+        \ new Error('Unsafe API request blocked.');\n  const r = await fetch('https://api.github.com'+path,\
+        \ {\n    method, redirect:'error',\n    headers:{\n      'Accept':'application/vnd.github+json',\n\
+        \      'Authorization':'Bearer '+token,\n      'X-GitHub-Api-Version':'2026-03-10',\n\
+        \      'Content-Type':'application/json',\n      'User-Agent':'Lexicat-Guild-Keeper'\n\
+        \    },\n    ...(data===undefined?{}:{body:JSON.stringify(data)}),\n    signal:AbortSignal.timeout(20000)\n\
+        \  });\n  if (!r.ok && !allow.includes(r.status)) throw new Error(method+'\
+        \ GitHub API returned '+r.status);\n  let out = null;\n  if (r.status !==\
+        \ 204) {\n    const body = await r.text();\n    if (body) out = JSON.parse(body);\n\
+        \  }\n  return {status:r.status,data:out};\n}\nconst context = {eventName:process.env.GITHUB_EVENT_NAME,\
+        \ actor:process.env.GITHUB_ACTOR, ref:process.env.GITHUB_REF, attempt:process.env.GITHUB_RUN_ATTEMPT};\n\
+        async function report(text, success) {\n  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,\
+        \ '## Guild Keeper result\\n\\n**'+(success?'Assignment verified':'Assignment\
+        \ not completed')+'**\\n\\n'+text+'\\n');\n  if (!success) process.exitCode=1;\n\
+        }\nhandle(event,request,process.env.GUILD_APP_SLUG,context,report).catch(()\
+        \ => { process.exitCode=1; });\nNODE\n"
