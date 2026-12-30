@@ -2,6 +2,9 @@
 
 # <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
+> 🐈 **Участвуете в Elite Coders Winter of Code 2027 (ECWoC'27)?**
+> Загляните в [зал гильдии Lexicat (Discussions)](https://github.com/Shichen-Ding/lexicat/discussions/14), где вы найдёте доступные задания, рекомендации для участников и тестовую сборку для QA. Будем рады каждому!
+
 Lexicat — **настольный словарь английского языка и тренажёр для пополнения словарного запаса с открытым исходным кодом** для Windows, macOS и Arch Linux (включая Omarchy). Сохраняйте предложения из прочитанного под нужным значением слова, а затем занимайтесь на собственных примерах.
 
 «A plane **takes off** from a runway.» Самолёт взлетает со взлётной полосы. «A career **takes off** after a big break.» После удачного случая карьера идёт в гору. Lexicat относит эти предложения к разным значениям *take off*, поэтому в Meaning Match каждая подсказка соответствует именно тому значению, которое вы изучаете.

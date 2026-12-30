@@ -2,6 +2,9 @@
 
 # <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
+> 🐈 **Elite Coders Winter of Code 2027 (ECWoC'27)에 참여하시나요?**
+> [Lexicat 길드 홀(Discussions)](https://github.com/Shichen-Ding/lexicat/discussions/14)에서 참여할 수 있는 퀘스트, 기여 안내, QA 테스트용 미리보기 버전을 확인하세요. 누구나 환영합니다!
+
 Lexicat은 Windows, macOS, Arch Linux(Omarchy 포함)에서 쓰는 **오픈 소스 데스크톱 영어 사전이자 어휘 학습 도구**입니다. 책을 읽다가 만난 문장을 그 문맥에 꼭 맞는 단어의 뜻 아래에 저장하고, 직접 모은 예문으로 연습해 보세요.
 
 “A plane **takes off** from a runway.”에서는 비행기가 활주로에서 이륙합니다. “A career **takes off** after a big break.”에서는 좋은 기회를 만나 경력이 꽃피기 시작합니다. Lexicat은 두 문장을 *take off*의 서로 다른 뜻에 나누어 저장합니다. 덕분에 Meaning Match에서 지금 배우는 뜻에 맞는 힌트를 볼 수 있습니다.

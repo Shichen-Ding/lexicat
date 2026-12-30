@@ -2,6 +2,9 @@
 
 # <img src="pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
+> 🐈 **Joining us for Elite Coders Winter of Code 2027 (ECWoC'27)?**
+> Start at the [Lexicat Guild Hall (Discussions)](https://github.com/Shichen-Ding/lexicat/discussions/14) for available quests, contributor guidance and the QA testing preview. Everyone is welcome!
+
 Lexicat is an **open-source desktop English dictionary and vocabulary builder** for Windows, macOS and Arch Linux (including Omarchy). Save sentences from your reading under the exact meaning of a word, then practise with your own examples.
 
 A plane **takes off** from a runway. A career **takes off** after a big break. Lexicat keeps these sentences under separate meanings of *take off*, so each hint in Meaning Match fits the definition you’re learning.

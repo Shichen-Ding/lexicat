@@ -2,6 +2,9 @@
 
 # <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
+> 🐈 **¿Participas en Elite Coders Winter of Code 2027 (ECWoC'27)?**
+> Visita el [Salón del Gremio de Lexicat (Discussions)](https://github.com/Shichen-Ding/lexicat/discussions/14) para encontrar las misiones disponibles, la guía de contribución y la versión preliminar para pruebas de QA. ¡Todo el mundo es bienvenido!
+
 Lexicat es un **diccionario de inglés de código abierto para ampliar tu vocabulario** en equipos con Windows, macOS o Arch Linux (incluido Omarchy). Guarda las frases que encuentres al leer junto a la acepción exacta de cada palabra y practica con tus propios ejemplos.
 
 «A plane **takes off** from a runway.» Un avión despega de una pista. «A career **takes off** after a big break.» Una carrera despega tras una gran oportunidad. Lexicat guarda cada frase en una acepción distinta de *take off*. Así, cada pista de Meaning Match corresponde al significado que estás estudiando.

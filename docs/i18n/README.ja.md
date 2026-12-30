@@ -2,6 +2,9 @@
 
 # <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
+> 🐈 **Elite Coders Winter of Code 2027 (ECWoC'27) に参加される方へ**
+> まずは [Lexicat ギルドホール（Discussions）](https://github.com/Shichen-Ding/lexicat/discussions/14) へ。参加可能なクエスト、コントリビューター向けガイド、QA テスト用プレビューがあります。どなたでも歓迎です！
+
 Lexicat は、Windows、macOS、Arch Linux（Omarchy を含む）で使える **オープンソースのデスクトップ英語辞書・語彙学習ツール** です。読書中に出会った文を、その文で使われている語義に紐づけて保存し、自分で集めた例文で練習できます。
 
 「A plane **takes off** from a runway.」では飛行機が滑走路から離陸し、「A career **takes off** after a big break.」ではチャンスをつかんで仕事が軌道に乗ります。Lexicat はこの 2 文を *take off* の異なる語義に分けて保存します。だから Meaning Match では、学習中の語義に合ったヒントが表示されます。

@@ -2,6 +2,9 @@
 
 # <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> 詞咪（Lexicat）
 
+> 🐈 **正在參加 Elite Coders Winter of Code 2027 (ECWoC'27)？**
+> 歡迎前往 [Lexicat 公會大廳（Discussions）](https://github.com/Shichen-Ding/lexicat/discussions/14)，查看可領取的任務、貢獻指南和 QA 測試預覽版。歡迎大家加入！
+
 詞咪（Lexicat）是一款**開放原始碼的桌面英語辭典和詞彙學習工具**，支援 Windows、macOS 和 Arch Linux（包括 Omarchy）。閱讀時遇到好句子，可以把它存到單字對應的義項下，再用自己收集的例句練習。
 
 飛機從跑道上起飛（A plane **takes off** from a runway.），一個人的事業也可能在遇到良機後騰飛（A career **takes off** after a big break.）。詞咪會把這兩個句子分別存到 *take off* 的不同義項下。這樣，玩 Meaning Match 時，提示就能對應你正在學的詞義。

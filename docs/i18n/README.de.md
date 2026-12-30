@@ -2,6 +2,9 @@
 
 # <img src="../../pkgbuild/lexicon.svg" width="48" height="48" align="absmiddle" alt=""> Lexicat
 
+> 🐈 **Machst du bei Elite Coders Winter of Code 2027 (ECWoC'27) mit?**
+> Im [Lexicat-Gildenhaus (Discussions)](https://github.com/Shichen-Ding/lexicat/discussions/14) findest du verfügbare Quests, Hinweise zum Mitmachen und die QA-Testversion. Alle sind willkommen!
+
 Lexicat ist ein **quelloffenes Englischwörterbuch mit Vokabeltrainer** für den Desktop unter Windows, macOS und Arch Linux (einschließlich Omarchy). Speichere Sätze aus deiner Lektüre bei der passenden Wortbedeutung und übe anschließend mit deinen eigenen Beispielen.
 
 „A plane **takes off** from a runway.“ Ein Flugzeug hebt ab. „A career **takes off** after a big break.“ Eine Karriere kommt nach dem Durchbruch in Schwung. Lexicat ordnet diese Sätze unterschiedlichen Bedeutungen von *take off* zu. So passt jeder Hinweis in Meaning Match zur Bedeutung, die du gerade lernst.
