@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 100 100"
+     stroke="#634632"
+     stroke-width="2.7"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <!-- Head and outer ears -->
+    <path d="M24 49 Q17 37 23 17
+             Q24 14 27 17 L39 28
+             Q50 24 61 28 L73 17
+             Q76 14 77 18 Q83 37 76 49
+             Q70 65 50 65 Q30 65 24 49Z"
+          fill="#F4C38A"/>
+
+    <!-- Inner ears -->
+    <path d="M27 23L28 34L35 29Z
+             M73 23L72 34L65 29Z"
+          fill="#E99B89" stroke="none"/>
+
+    <!-- Peaceful eyes -->
+    <path d="M33 43Q37 48 41 43
+             M59 43Q63 48 67 43"
+          fill="none"/>
+
+    <!-- Nose -->
+    <path d="M47 49L50 52L53 49Z"
+          fill="#E99B89" stroke-width="1.5"/>
+
+    <!-- Mouth -->
+    <path d="M50 52Q47 56 44 54
+             M50 52Q53 56 56 54"
+          fill="none" stroke-width="1.6"/>
+
+    <!-- Cheeks -->
+    <ellipse cx="30" cy="51" rx="4" ry="2"
+             fill="#E99B89"
+             stroke="none" opacity=".8"/>
+
+    <ellipse cx="70" cy="51" rx="4" ry="2"
+             fill="#E99B89"
+             stroke="none" opacity=".8"/>
+
+    <!-- Soft blue cloud -->
+    <path d="M26 91
+             C9 91 9 69 25 68
+             Q30 60 39 64
+             C44 55 60 56 65 65
+             Q76 61 80 71
+             C94 73 92 91 77 91Z"
+          fill="#B5D6DF"/>
+
+    <!-- Upload and download arrows -->
+    <g fill="none"
+       stroke="#537F91"
+       stroke-width="2.7">
+
+        <!-- Upload arrow -->
+        <path d="M41 83V68
+                 M35 74L41 68L47 74"/>
+
+        <!-- Download arrow -->
+        <path d="M59 68V83
+                 M53 77L59 83L65 77"/>
+
+    </g>
+
+    <!-- Left paw -->
+    <ellipse cx="17" cy="78" rx="6" ry="8"
+             fill="#F4C38A"/>
+
+    <!-- Right paw -->
+    <ellipse cx="83" cy="78" rx="6" ry="8"
+             fill="#F4C38A"/>
+
+</svg>

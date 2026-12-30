@@ -90,7 +90,9 @@ Choose **Settings → Dictionaries → Pronunciation** for IPA (default), Simpli
 
 Offline US pronunciations use [CMUdict](https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690) ([license](src/cmudict/LICENSE)). “US · by word” combines individual dictionary readings, so connected speech or a different sense may sound different. Missing readings can use enabled dictionary services. If those fail, **Estimate pronunciation with AI** sends the headword to your configured provider only when clicked. Estimates are labeled and cached separately.
 
-## Sync and backups
+<a name="sync-and-backups"></a>
+
+## <img src="docs/assets/sync-and-backups.svg" width="40" height="40" align="absmiddle" alt=""> Sync and backups
 
 Open **Settings → Data & Sync**. **Cloud sync** connects your devices through GitHub. **Local data** lets you import, export or restore a Wordbook offline.
 
