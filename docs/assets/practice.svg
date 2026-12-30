@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 100 100"
+     stroke="#634632"
+     stroke-width="2.7"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <!-- Head and outer ears -->
+    <path d="M24 49 Q17 37 23 17
+             Q24 14 27 17 L39 28
+             Q50 24 61 28 L73 17
+             Q76 14 77 18 Q83 37 76 49
+             Q70 65 50 65 Q30 65 24 49Z"
+          fill="#F4C38A"/>
+
+    <!-- Inner ears -->
+    <path d="M27 23L28 34L35 29Z
+             M73 23L72 34L65 29Z"
+          fill="#E99B89" stroke="none"/>
+
+    <!-- Peaceful eyes -->
+    <path d="M33 43Q37 48 41 43
+             M59 43Q63 48 67 43"
+          fill="none"/>
+
+    <!-- Nose -->
+    <path d="M47 49L50 52L53 49Z"
+          fill="#E99B89" stroke-width="1.5"/>
+
+    <!-- Mouth -->
+    <path d="M50 52Q47 56 44 54
+             M50 52Q53 56 56 54"
+          fill="none" stroke-width="1.6"/>
+
+    <!-- Cheeks -->
+    <ellipse cx="30" cy="51" rx="4" ry="2"
+             fill="#E99B89"
+             stroke="none" opacity=".8"/>
+
+    <ellipse cx="70" cy="51" rx="4" ry="2"
+             fill="#E99B89"
+             stroke="none" opacity=".8"/>
+
+    <!-- Practice sheet -->
+    <g transform="rotate(-7 43 73)">
+
+        <rect x="20" y="57"
+              width="46" height="36"
+              rx="4" fill="#F5E9D1"/>
+
+        <!-- Teal checkmarks -->
+        <path d="M28 66L31 69L36 63
+                 M28 77L31 80L36 74"
+              fill="none"
+              stroke="#438F88"
+              stroke-width="2.7"/>
+
+        <!-- Exercise lines -->
+        <path d="M42 66H57
+                 M42 77H57
+                 M28 86H47"
+              fill="none"
+              stroke="#B59A78"
+              stroke-width="2"/>
+
+    </g>
+
+    <!-- Pencil -->
+    <g transform="rotate(35 73 66)">
+
+        <!-- Golden pencil body -->
+        <rect x="69" y="43"
+              width="8" height="34"
+              rx="1" fill="#E6BC70"/>
+
+        <!-- Wooden tip -->
+        <path d="M69 77L73 87L77 77Z"
+              fill="#F5E9D1"/>
+
+        <!-- Graphite tip -->
+        <path d="M71.5 83L73 87L74.5 83Z"
+              fill="#634632"
+              stroke="none"/>
+
+        <!-- Pink eraser -->
+        <rect x="69" y="39"
+              width="8" height="7"
+              rx="2" fill="#E99B89"/>
+
+        <!-- Eraser binding -->
+        <path d="M69 48H77"
+              stroke="#A28B72"
+              stroke-width="2"/>
+
+        <!-- Pencil highlight -->
+        <path d="M73 51V74"
+              stroke="#F9DA96"
+              stroke-width="2"/>
+
+    </g>
+
+    <!-- Left paw holding the practice sheet -->
+    <ellipse cx="21" cy="72" rx="6" ry="8"
+             fill="#F4C38A"/>
+
+    <!-- Right paw holding the pencil -->
+    <ellipse cx="76" cy="65" rx="7" ry="6"
+             fill="#F4C38A"
+             transform="rotate(-20 76 65)"/>
+
+</svg>

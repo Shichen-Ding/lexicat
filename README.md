@@ -41,7 +41,9 @@ Windows and Arch Linux receive patch releases. macOS follows minor and major rel
 
 Dictionary lookups and suggestions use online services. Your Wordbook stays on your device unless you choose to sync or export it. You can save sentences and play Meaning Match without an AI account.
 
-## Practice
+<a name="practice"></a>
+
+## <img src="docs/assets/practice.svg" width="40" height="40" align="absmiddle" alt=""> Practice
 
 Open **Practice** to see your next goal. Each distinct word or phrase counts once, even when you save several sentences for it.
 
