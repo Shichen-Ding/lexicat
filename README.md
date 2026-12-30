@@ -65,7 +65,9 @@ If you’ve reached the goal but there’s no question yet, save sentences for a
 
 Configure DeepSeek or a custom provider in **Settings → AI Model** for sentence checks, essay guidance and other AI tools. The provider receives the text you submit for analysis. In Sentence Writing, review suggestions, apply or undo edits, and revisit attempts in **History** or **My usage**. Practice history stays on this device and does not count toward Gold. Essay guidance is experimental. Treat IELTS band estimates as practice feedback.
 
-## Dictionary and Wordbook
+<a name="dictionary-and-wordbook"></a>
+
+## <img src="docs/assets/dictionary-and-wordbook.svg" width="40" height="40" align="absmiddle" alt=""> Dictionary and Wordbook
 
 - **Compare sources.** Switch between Wiktionary, Free Dictionary, WordNet and Cambridge. Use the pencil to reorder, hide or restore tabs. Meanings with saved sentences appear first within each part of speech.
 - **Explore a sentence.** The sparkle beside the search field asks your configured AI model to identify expressions in context. The wand beside a definition can rephrase it. Choose Precise, Accessible or Simple under **Settings → Dictionaries**.

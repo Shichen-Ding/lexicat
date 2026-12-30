@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 100 100"
+     stroke="#634632"
+     stroke-width="2.7"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <!-- Head and outer ears -->
+    <path d="M24 49 Q17 37 23 17
+             Q24 14 27 17 L39 28
+             Q50 24 61 28 L73 17
+             Q76 14 77 18 Q83 37 76 49
+             Q70 65 50 65 Q30 65 24 49Z"
+          fill="#F4C38A"/>
+
+    <!-- Inner ears -->
+    <path d="M27 23L28 34L35 29Z
+             M73 23L72 34L65 29Z"
+          fill="#E99B89" stroke="none"/>
+
+    <!-- Peaceful eyes -->
+    <path d="M33 43Q37 48 41 43
+             M59 43Q63 48 67 43"
+          fill="none"/>
+
+    <!-- Nose -->
+    <path d="M47 49L50 52L53 49Z"
+          fill="#E99B89" stroke-width="1.5"/>
+
+    <!-- Mouth -->
+    <path d="M50 52Q47 56 44 54
+             M50 52Q53 56 56 54"
+          fill="none" stroke-width="1.6"/>
+
+    <!-- Cheeks -->
+    <ellipse cx="30" cy="51" rx="4" ry="2"
+             fill="#E99B89"
+             stroke="none" opacity=".8"/>
+
+    <ellipse cx="70" cy="51" rx="4" ry="2"
+             fill="#E99B89"
+             stroke="none" opacity=".8"/>
+
+    <!-- Dictionary pages -->
+    <rect x="26" y="63"
+          width="48" height="30"
+          rx="4" fill="#F5E9D1"/>
+
+    <!-- Page edge -->
+    <path d="M31 89H70"
+          fill="none"
+          stroke="#B59A78"
+          stroke-width="1.5"/>
+
+    <!-- Golden vocabulary tab -->
+    <rect x="69" y="66"
+          width="11" height="7"
+          rx="1.5" fill="#E6BC70"
+          stroke-width="2"/>
+
+    <!-- Pink vocabulary tab -->
+    <rect x="69" y="77"
+          width="11" height="7"
+          rx="1.5" fill="#E99B89"
+          stroke-width="2"/>
+
+    <!-- Teal hardcover -->
+    <rect x="24" y="60"
+          width="49" height="28"
+          rx="4" fill="#438F88"/>
+
+    <!-- Book spine -->
+    <path d="M31 61V87"
+          fill="none"
+          stroke="#326F69"
+          stroke-width="2"/>
+
+    <!-- Aa lettering -->
+    <g fill="none"
+       stroke="#F5E9D1"
+       stroke-width="2.5">
+
+        <!-- Uppercase A -->
+        <path d="M39 78L45 65L51 78
+                 M41.5 73H48.5"/>
+
+        <!-- Lowercase a -->
+        <path d="M63 70V78
+                 M63 72C55 66 53 80 60 78
+                 Q63 77 63 74"/>
+
+    </g>
+
+    <!-- Decorative cover line -->
+    <path d="M40 83H63"
+          fill="none"
+          stroke="#B9DCD2"
+          stroke-width="2"/>
+
+    <!-- Golden ribbon bookmark -->
+    <path d="M56 88V96
+             L60 93L64 96V88"
+          fill="#E6BC70"
+          stroke-width="2"/>
+
+    <!-- Left paw -->
+    <ellipse cx="24" cy="77" rx="6" ry="8"
+             fill="#F4C38A"/>
+
+    <!-- Right paw -->
+    <ellipse cx="75" cy="77" rx="6" ry="8"
+             fill="#F4C38A"/>
+
+</svg>
