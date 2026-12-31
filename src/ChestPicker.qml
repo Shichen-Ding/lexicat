@@ -31,7 +31,7 @@ Popup {
         Accessible.name: picker.items.length ? qsTr("Chest") : qsTr("The chest is empty")
         Repeater {
             id: cells
-            model: picker.visible ? 12 : 0
+            model: picker.visible ? Math.max(12, picker.items.length) : 0
             Button {
                 id: cell
                 required property int index

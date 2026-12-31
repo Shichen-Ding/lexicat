@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 100 100"
+     stroke="#634632"
+     stroke-width="2.2"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <!-- Back of the nest -->
+    <ellipse cx="50" cy="69"
+             rx="37" ry="16"
+             fill="#A98760"/>
+
+    <!-- Nest interior -->
+    <ellipse cx="50" cy="67"
+             rx="30" ry="11"
+             fill="#806346"/>
+
+    <!-- Easter egg -->
+    <path d="M50 14
+             C36 14 25 37 25 54
+             C25 70 35 81 50 81
+             C65 81 75 70 75 54
+             C75 37 64 14 50 14Z"
+          fill="#F5DCA5"/>
+
+    <!-- Wavy pink ribbon -->
+    <path d="M28 43
+             Q35 36 43 43
+             T58 43T72 43"
+          fill="none"
+          stroke="#D9A0A8"
+          stroke-width="4"/>
+
+    <!-- Little flower -->
+    <g fill="#FFF4DE" stroke="none">
+
+        <ellipse cx="50" cy="56"
+                 rx="3.5" ry="7"/>
+
+        <ellipse cx="50" cy="56"
+                 rx="7" ry="3.5"/>
+
+        <circle cx="50" cy="56"
+                r="2.8"
+                fill="#D9A0A8"/>
+
+    </g>
+
+    <!-- Egg highlight -->
+    <path d="M36 32Q39 25 43 23"
+          stroke="#FFF4DE"
+          stroke-width="3"
+          fill="none"/>
+
+    <!-- Front of the nest -->
+    <path d="M13 68
+             Q50 83 87 68
+             Q83 91 50 94
+             Q17 91 13 68Z"
+          fill="#C3A078"/>
+
+    <!-- Woven straw texture -->
+    <path d="M16 76Q50 91 84 76
+             M23 85Q50 96 77 85
+             M25 74L38 90
+             M47 79L59 92
+             M69 76L78 86"
+          fill="none"
+          stroke="#94704E"
+          stroke-width="2"/>
+
+    <!-- Highlighted nest rim -->
+    <path d="M15 69Q50 84 85 69"
+          fill="none"
+          stroke="#DEC19A"
+          stroke-width="4"/>
+
+    <!-- Loose straw ends -->
+    <path d="M17 75L7 66
+             M25 85L13 90
+             M80 79L93 74
+             M74 88L85 94"
+          fill="none"
+          stroke="#A98760"
+          stroke-width="2.8"/>
+
+</svg>

@@ -4470,7 +4470,7 @@ static QString decorationMilestone(const QString &kind)
     if (kind == "chest") return {}; // Always available.
     if (kind == "book") return "booksSentenceGoalMet";
     if (kind == "clock" || kind == "moon" || kind == "fan" || kind == "vase"
-        || kind == "snowman" || kind == "stack" || kind == "bookworm"
+        || kind == "egg" || kind == "snowman" || kind == "stack" || kind == "bookworm"
         || kind == "figure" || kind == "trophy")
         return kind + "Unlocked";
     return "booksUnlocked"; // Legacy first-word milestone.
@@ -4501,6 +4501,19 @@ void Backend::grantDecorations(const QStringList &milestones)
     reloadAppearanceSettings();
 }
 
+// Gregorian Easter, J.-M. Oudin's algorithm (https://aa.usno.navy.mil/faq/easter).
+static QDate easterSunday(int year)
+{
+    const int century = year / 100;
+    const int cycle = year % 19;
+    const int correction = (century - 17) / 25;
+    int moon = (century - century / 4 - (century - correction) / 3 + 19 * cycle + 15) % 30;
+    if (moon == 29 || (moon == 28 && cycle > 10))
+        --moon;
+    const int weekday = (year + year / 4 + moon + 2 - century + century / 4) % 7;
+    return QDate(year, 3, 28).addDays(moon - weekday);
+}
+
 void Backend::recordLaunch(const QDateTime &localTime)
 {
     QStringList milestones;
@@ -4516,6 +4529,8 @@ void Backend::recordLaunch(const QDateTime &localTime)
         milestones.append("fanUnlocked");
     else if (month == 12 || month == 1 || month == 2)
         milestones.append("snowmanUnlocked");
+    if (localTime.date() == easterSunday(localTime.date().year()))
+        milestones.append("eggUnlocked");
     grantDecorations(milestones);
 }
 
@@ -4638,6 +4653,7 @@ void Backend::reloadAppearanceSettings()
     load("chest", "shelfChest", 11, 50);
     load("snowman", "shelfSnowman", 8);
     load("bookworm", "shelfBookworm", 10);
+    load("egg", "shelfEgg", 12);
     decorations["showShelf1"] = m_appearanceSettings.value("showShelf1", true).toBool();
     decorations["showShelf2"] = m_appearanceSettings.value("showShelf2", true).toBool();
     decorations["pumpkinLit"] = m_appearanceSettings.value("pumpkinLit", false).toBool();
