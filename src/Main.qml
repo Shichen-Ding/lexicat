@@ -1130,7 +1130,7 @@ ApplicationWindow {
         SceneDrag {
             id: pinwheelPlacement
             decoration: shelfPinwheel
-            canSpin: motionEnabled && !backend.decorations.fanPower
+            canSpin: motionEnabled && !win.pinwheelMotion
             onCanSpinChanged: if (!canSpin) flick.stop()
             onSpinRequested: {
                 if (!canSpin) return
